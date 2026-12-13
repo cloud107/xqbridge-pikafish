@@ -1,0 +1,23 @@
+# Gradle & Kotlin caches
+.gradle/
+.kotlin/
+build/
+app/build/
+*.apk
+*.aab
+*.ap_
+*.dex
+
+# Local machine SDK & IDE config
+local.properties
+.idea/
+*.iml
+.DS_Store
+Thumbs.db
+
+# Python caches
+__pycache__/
+*.pyc
+
+# Personal captured game dumps / QQ share logs (may contain personal UIN / OpenID)
+samples/

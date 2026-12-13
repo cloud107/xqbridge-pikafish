@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">皮卡鱼复盘</string>
+    <string name="share_entry_label">皮卡鱼复盘 (一键导谱)</string>
+    <string name="tile_label">皮卡鱼复盘</string>
+</resources>

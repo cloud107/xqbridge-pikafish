@@ -2,9 +2,11 @@
 
 在安卓手机上复盘中国象棋。找出哪一手先脱谱、哪一手让局势逆转，再沿着皮卡鱼的绿箭头试走。不用另装引擎，粘贴棋谱后可以离线分析。
 
-**[下载安卓版 APK](https://github.com/cloud107/xqbridge-pikafish/releases/latest/download/XQBridge-arm64-v8a.apk)**　·　[53 秒中文介绍视频](https://github.com/cloud107/xqbridge-pikafish/releases/latest/download/XQBridge-Intro-zh.mp4)　·　[发布说明与校验值](https://github.com/cloud107/xqbridge-pikafish/releases/latest)
+**[下载安卓版 APK](https://github.com/cloud107/xqbridge-pikafish/releases/latest/download/XQBridge-arm64-v8a.apk)**　·　[76 秒横版介绍](https://github.com/cloud107/xqbridge-pikafish/releases/download/v2.0.9/XQBridge-Intro-Wide-zh.mp4)　·　[53 秒竖版介绍](https://github.com/cloud107/xqbridge-pikafish/releases/download/v2.0.9/XQBridge-Intro-zh.mp4)　·　[发布说明与校验值](https://github.com/cloud107/xqbridge-pikafish/releases/latest)
 
-[![第六回合的红车，进还是退？从开局库、漏招报告到支线试走](docs/preview.jpg)](https://github.com/cloud107/xqbridge-pikafish/releases/latest/download/XQBridge-Intro-zh.mp4)
+**请只用于赛后复盘。** 软件不支持实时同步对局。请尊重对手，勿在对弈中使用引擎作弊。
+
+[![第六回合的红车，进还是退？从天天象棋 QQ 分享导入到支线试走](docs/preview.jpg)](https://github.com/cloud107/xqbridge-pikafish/releases/download/v2.0.9/XQBridge-Intro-Wide-zh.mp4)
 
 ## 安装
 
@@ -23,7 +25,9 @@
 
 ## 天天象棋导入
 
-在天天象棋中打开已结束的对局，点分享，选择 QQ。若系统弹出应用选择器，选「皮卡鱼复盘」。也可以在导谱工具中粘贴分享链接或棋谱编号。首次在线取谱需要 QQ 授权，能否取谱取决于第三方服务和账号权限。导入含棋手编号的对局后，可从 **… → 我的棋手** 设置默认在下方的棋手。
+在天天象棋中打开已结束的对局，点 **分享 → QQ**。若系统弹出应用选择器，选「皮卡鱼复盘」即可跳转，无需把棋谱发给好友。若没有弹出选择器，也可以在导谱工具中粘贴分享链接或棋谱编号。
+
+首次在线取谱需要 QQ 授权，能否取谱取决于第三方服务和账号权限。导入含棋手编号的对局后，可从 **… → 我的棋手** 设置默认在下方的棋手。
 
 这是独立的棋后学习工具，与腾讯、天天象棋和皮卡鱼项目没有官方隶属关系。请遵守比赛及平台规则。
 
@@ -45,4 +49,4 @@
 - **神经网络**　[NNUE 使用条款](app/src/main/assets/pikafish/NNUE-License.md)另行适用。仅限合法用途，未经许可不得商用。
 - **开局库**　[Chinese Chess Practical Dataset](https://github.com/Yvonne761/Chinese-Chess-Practical-Dataset/tree/368a47a947773dd8692c026e286dd19b6277b993) © 2026 Yu-Han Tseng，[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)。[生成工具](scripts/BuildOpeningBook.java)对标准开局的对局和开局记录去重、校验前 24 手，按局面汇总为 210,427 个索引项。
 - **依赖**　[第三方组件说明](app/src/main/assets/licenses/NOTICE.txt)。
-- **视频**　使用示例棋局及应用界面，按深度 16 的引擎结果演示。中文合成配音使用 [MeloTTS](https://github.com/myshell-ai/MeloTTS)，配有中文字幕。
+- **视频**　使用示例棋局及应用界面，按深度 16 的引擎结果演示。横版中的 QQ 分享流程为操作示意，实际界面因机型和默认设置而异。中文合成配音使用 [MeloTTS](https://github.com/myshell-ai/MeloTTS)，配有[横版中文字幕](https://github.com/cloud107/xqbridge-pikafish/releases/download/v2.0.9/XQBridge-Wide-zh.srt)。

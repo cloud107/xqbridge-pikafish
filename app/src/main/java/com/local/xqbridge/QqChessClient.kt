@@ -190,14 +190,12 @@ object QqChessClient {
                 val uin = if (useCode) 0L else (existingSession?.uin ?: 0L)
                 val openId = if (useCode) "" else (existingSession?.openId.orEmpty())
                 val pkt = buildPackage(CMD_LOGIN, body, uin, openId, seqCounter.getAndIncrement(), null)
-                Log.i(TAG, "WS open -> sending login (useCode=$useCode, uin=$uin)")
                 webSocket.send(pkt.toByteString())
             }
 
             override fun onMessage(webSocket: WebSocket, bytes: ByteString) {
                 try {
                     val decoded = parsePackageFrame(bytes.toByteArray()) ?: return
-                    Log.i(TAG, "WS recv msgId=${decoded.msgId} msgType=${decoded.msgType} flag=${decoded.flag} bodyLen=${decoded.rawBody.size}")
 
                     when (decoded.msgId) {
                         CMD_LOGIN -> {
@@ -210,7 +208,6 @@ object QqChessClient {
                             val rsp = JceReader(bodyPlain).readStruct()
                             val resultId = rsp.getInt(0)
                             val uin = rsp.getLong(1)
-                            Log.i(TAG, "Login rsp: iResultID=$resultId uUin=$uin")
                             if (resultId != 0) {
                                 val err = if (resultId in setOf(2, 3, 400, 401)) {
                                     AuthRequiredException("QQ 登录票据已失效 (code=$resultId)，请重新授权")
@@ -276,7 +273,6 @@ object QqChessClient {
                                     seqCounter.getAndIncrement(),
                                     sk
                                 )
-                                Log.i(TAG, "Sending cmd=85054 for QipuId=$qipuId")
                                 webSocket.send(qipuPkt.toByteString())
                             } else {
                                 sendLogoutAndClose(webSocket, uin, openId, seqCounter.getAndIncrement(), sk)
@@ -293,7 +289,6 @@ object QqChessClient {
                             }
                             val rsp = JceReader(bodyPlain).readStruct()
                             val resId = rsp.getInt(0)
-                            Log.i(TAG, "GetBatchData rsp: iResultID=$resId")
                             if (resId == 600) {
                                 val err = RuntimeException("服务器提示该棋谱不存在 (code=600)")
                                 qipuFuture.completeExceptionally(err)

@@ -1,15 +1,78 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.XQBridge" parent="Theme.Material3.DayNight.NoActionBar">
-        <item name="colorPrimary">#B91C1C</item>
+    <color name="ink">#142941</color>
+    <color name="muted">#58697D</color>
+    <color name="blue">#256796</color>
+    <color name="sky">#D9EDFF</color>
+    <color name="gold">#FFDA71</color>
+    <color name="ochre">#825507</color>
+    <style name="Theme.XQBridge" parent="Theme.Material3.Light.NoActionBar">
+        <item name="colorPrimary">@color/blue</item>
         <item name="colorOnPrimary">#FFFFFF</item>
-        <item name="colorSecondary">#D97706</item>
-        <item name="android:statusBarColor">#1C1917</item>
+        <item name="colorSecondary">@color/ochre</item>
+        <item name="colorSurface">#FFFFFF</item>
+        <item name="colorOnSurface">@color/ink</item>
+        <item name="android:windowBackground">#FFFFFF</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:statusBarColor">#FFFFFF</item>
+        <item name="android:navigationBarColor">@color/ink</item>
     </style>
-
     <style name="Theme.XQBridge.Translucent" parent="Theme.AppCompat.NoActionBar">
         <item name="android:windowIsTranslucent">true</item>
         <item name="android:windowBackground">@android:color/transparent</item>
-        <item name="android:windowNoTitle">true</item>
+    </style>
+    <style name="ReviewAction" parent="Widget.Material3.Button.TextButton">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">48dp</item>
+        <item name="android:minWidth">0dp</item>
+        <item name="android:paddingHorizontal">10dp</item>
+        <item name="android:paddingVertical">0dp</item>
+        <item name="android:insetTop">3dp</item>
+        <item name="android:insetBottom">3dp</item>
+        <item name="android:textColor">@color/blue</item>
+        <item name="android:textSize">14sp</item>
+        <item name="android:maxLines">1</item>
+        <item name="cornerRadius">13dp</item>
+        <item name="android:stateListAnimator">@animator/press</item>
+    </style>
+    <style name="ReviewAction.Step">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_weight">1</item>
+        <item name="android:layout_marginHorizontal">4dp</item>
+        <item name="android:paddingHorizontal">2dp</item>
+        <item name="android:textSize">15sp</item>
+        <item name="android:textColor">#164F7E</item>
+        <item name="backgroundTint">@color/sky</item>
+        <item name="iconGravity">textStart</item>
+        <item name="iconPadding">2dp</item>
+    </style>
+    <style name="ReviewAction.Edge">
+        <item name="android:layout_width">44dp</item>
+        <item name="iconGravity">textStart</item>
+        <item name="iconPadding">0dp</item>
+        <item name="android:paddingHorizontal">0dp</item>
+    </style>
+    <style name="ReviewLabel">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:textColor">@color/muted</item>
+        <item name="android:textSize">13sp</item>
+        <item name="android:gravity">center_vertical</item>
+        <item name="android:maxLines">1</item>
+        <item name="android:ellipsize">end</item>
+    </style>
+    <style name="ReviewLabel.Line">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:minHeight">48dp</item>
+        <item name="android:textColor">@color/ink</item>
+        <item name="android:textSize">14sp</item>
+        <item name="android:maxLines">2</item>
+        <item name="android:background">?attr/selectableItemBackground</item>
+        <item name="android:stateListAnimator">@animator/press</item>
+        <item name="android:visibility">gone</item>
+    </style>
+    <style name="ReviewSheetMotion" parent="@android:style/Animation.Dialog">
+        <item name="android:windowEnterAnimation">@anim/sheet_enter</item>
+        <item name="android:windowExitAnimation">@anim/sheet_exit</item>
     </style>
 </resources>

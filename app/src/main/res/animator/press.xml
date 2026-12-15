@@ -1,0 +1,14 @@
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_pressed="true">
+        <set>
+            <objectAnimator android:propertyName="scaleX" android:valueTo="0.96" android:duration="85" />
+            <objectAnimator android:propertyName="scaleY" android:valueTo="0.96" android:duration="85" />
+        </set>
+    </item>
+    <item>
+        <set>
+            <objectAnimator android:propertyName="scaleX" android:valueTo="1" android:duration="210" android:interpolator="@interpolator/settle"/>
+            <objectAnimator android:propertyName="scaleY" android:valueTo="1" android:duration="210" android:interpolator="@interpolator/settle"/>
+        </set>
+    </item>
+</selector>

@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<androidx.core.widget.NestedScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="wrap_content">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="vertical" android:paddingHorizontal="18dp" android:paddingVertical="12dp">
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical">
+            <TextView android:id="@+id/sheetTitle" style="@style/ReviewLabel" android:layout_width="0dp"
+                android:layout_weight="1" android:textSize="19sp" android:textColor="@color/ink" android:textStyle="bold" />
+            <com.google.android.material.button.MaterialButton android:id="@+id/closeSheet"
+                style="@style/ReviewAction" android:text="完成" />
+        </LinearLayout>
+        <TextView android:id="@+id/tvEngineInfo" style="@style/ReviewLabel" android:layout_width="match_parent"
+            android:paddingBottom="8dp" android:maxLines="2" />
+        <LinearLayout android:id="@+id/pvContainer" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:orientation="vertical">
+            <TextView android:id="@+id/tvPv1" style="@style/ReviewLabel.Line" />
+            <TextView android:id="@+id/tvPv2" style="@style/ReviewLabel.Line" />
+            <TextView android:id="@+id/tvPv3" style="@style/ReviewLabel.Line" />
+            <TextView android:id="@+id/tvPv4" style="@style/ReviewLabel.Line" />
+            <TextView android:id="@+id/tvPv5" style="@style/ReviewLabel.Line" />
+        </LinearLayout>
+        <LinearLayout android:id="@+id/toolsRow" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:gravity="center">
+            <com.google.android.material.button.MaterialButton android:id="@+id/btnMenuTools"
+                style="@style/ReviewAction.Step" android:text="导谱与工具" />
+            <com.google.android.material.button.MaterialButton android:id="@+id/btnFlip"
+                style="@style/ReviewAction.Step" android:text="翻转棋盘" />
+        </LinearLayout>
+        <com.google.android.material.button.MaterialButton android:id="@+id/btnMyPlayer"
+            style="@style/ReviewAction" android:layout_width="match_parent"
+            android:text="@string/my_player" android:visibility="gone" />
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center">
+            <com.google.android.material.button.MaterialButton android:id="@+id/btnToggleEngine"
+                style="@style/ReviewAction" />
+            <com.google.android.material.button.MaterialButton android:id="@+id/btnAiSpar"
+                style="@style/ReviewAction" />
+            <com.google.android.material.button.MaterialButton android:id="@+id/btnEngineConfig"
+                style="@style/ReviewAction" android:text="引擎参数" />
+        </LinearLayout>
+    </LinearLayout>
+</androidx.core.widget.NestedScrollView>

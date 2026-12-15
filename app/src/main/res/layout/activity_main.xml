@@ -1,409 +1,121 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
-    android:layout_width="match_parent"
-    android:layout_height="match_parent"
-    android:background="#121212"
-    android:orientation="vertical"
-    android:paddingHorizontal="10dp"
-    android:paddingTop="8dp"
-    android:paddingBottom="8dp">
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:orientation="vertical" android:paddingHorizontal="14dp">
 
-    <!-- Top Header: Game Title + Import/Tools + Engine Settings -->
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:gravity="center_vertical"
-        android:orientation="horizontal">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="62dp"
+        android:gravity="center_vertical">
+        <TextView android:id="@+id/tvGameHeader" style="@style/ReviewLabel"
+            android:layout_width="0dp" android:layout_weight="1" android:text="对局复盘"
+            android:textSize="23sp" android:textStyle="bold" android:textColor="@color/ink" />
+        <com.google.android.material.button.MaterialButton android:id="@+id/btnOpening"
+            style="@style/ReviewAction" android:text="@string/check_opening"
+            android:insetTop="7dp" android:insetBottom="7dp" android:paddingHorizontal="11dp"
+            android:layout_marginEnd="6dp" app:cornerRadius="18dp" app:backgroundTint="@color/sky" />
+        <com.google.android.material.button.MaterialButton android:id="@+id/btnBlunderScan"
+            style="@style/ReviewAction" android:text="查漏招" android:textColor="@color/ink"
+            android:insetTop="7dp" android:insetBottom="7dp" android:paddingHorizontal="14dp"
+            app:cornerRadius="18dp" app:backgroundTint="@color/gold" />
+        <com.google.android.material.button.MaterialButton android:id="@+id/btnMore"
+            style="@style/ReviewAction.Edge" android:layout_marginStart="4dp"
+            android:insetTop="7dp" android:insetBottom="7dp" android:insetLeft="5dp" android:insetRight="5dp"
+            android:contentDescription="复盘设置与工具" app:icon="@drawable/ic_more"
+            app:cornerRadius="18dp" app:backgroundTint="#EAF5FE" />
+    </LinearLayout>
 
-        <LinearLayout
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:orientation="vertical">
-
-            <TextView
-                android:id="@+id/tvGameHeader"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:ellipsize="end"
-                android:maxLines="1"
-                android:text="皮卡鱼复盘台"
-                android:textColor="#F5F5F4"
-                android:textSize="16sp"
-                android:textStyle="bold" />
-
-            <TextView
-                android:id="@+id/tvSubStatus"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:ellipsize="end"
-                android:maxLines="1"
-                android:text="天天象棋「分享→QQ→皮卡鱼复盘」直达 · 点击棋盘任意位置自由拆棋"
-                android:textColor="#A8A29E"
-                android:textSize="11sp" />
+    <!-- Status and scan progress share the same two-line slot, even when empty. -->
+    <FrameLayout android:layout_width="match_parent" android:layout_height="36sp"
+        android:layout_marginBottom="4dp">
+        <TextView android:id="@+id/tvSubStatus" style="@style/ReviewLabel"
+            android:layout_width="match_parent" android:layout_height="match_parent"
+            android:textSize="12sp" android:maxLines="2" android:includeFontPadding="false" />
+        <LinearLayout android:id="@+id/scanProgressContainer" android:layout_width="match_parent"
+            android:layout_height="match_parent" android:background="@android:color/white" android:gravity="center_vertical" android:visibility="gone">
+            <LinearLayout android:layout_width="0dp" android:layout_weight="1"
+                android:layout_height="wrap_content" android:orientation="vertical">
+                <TextView android:id="@+id/tvScanProgress" style="@style/ReviewLabel" android:textSize="12sp" />
+                <ProgressBar android:id="@+id/progressScan" style="?android:attr/progressBarStyleHorizontal"
+                    android:layout_width="match_parent" android:layout_height="5dp" />
+            </LinearLayout>
+            <com.google.android.material.button.MaterialButton android:id="@+id/btnCancelScan"
+                style="@style/ReviewAction" android:layout_height="match_parent" android:text="停止" />
         </LinearLayout>
-
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/btnBlunderScan"
-            style="@style/Widget.Material3.Button.TonalButton"
-            android:layout_width="wrap_content"
-            android:layout_height="36dp"
-            android:layout_marginEnd="5dp"
-            android:insetTop="0dp"
-            android:insetBottom="0dp"
-            android:minWidth="0dp"
-            android:paddingHorizontal="9dp"
-            android:text="查漏招"
-            android:textSize="12sp" />
-
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/btnMenuTools"
-            style="@style/Widget.Material3.Button.OutlinedButton"
-            android:layout_width="wrap_content"
-            android:layout_height="36dp"
-            android:layout_marginEnd="5dp"
-            android:insetTop="0dp"
-            android:insetBottom="0dp"
-            android:minWidth="0dp"
-            android:paddingHorizontal="9dp"
-            android:text="工具"
-            android:textSize="12sp" />
-
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/btnEngineConfig"
-            style="@style/Widget.Material3.Button.OutlinedButton"
-            android:layout_width="wrap_content"
-            android:layout_height="36dp"
-            android:insetTop="0dp"
-            android:insetBottom="0dp"
-            android:minWidth="0dp"
-            android:paddingHorizontal="9dp"
-            android:text="参数"
-            android:textSize="12sp" />
-    </LinearLayout>
-
-    <!-- Eval Bar + Engine Live Status + Engine ON/OFF Toggle -->
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="6dp"
-        android:gravity="center_vertical"
-        android:orientation="horizontal">
-
-        <com.local.xqbridge.ui.EvalBarView
-            android:id="@+id/evalBar"
-            android:layout_width="0dp"
-            android:layout_height="22dp"
-            android:layout_weight="1" />
-
-        <TextView
-            android:id="@+id/tvEngineInfo"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginHorizontal="8dp"
-            android:fontFamily="monospace"
-            android:text="加载引擎..."
-            android:textColor="#86EFAC"
-            android:textSize="11sp" />
-
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/btnToggleEngine"
-            style="@style/Widget.Material3.Button.TonalButton"
-            android:layout_width="wrap_content"
-            android:layout_height="28dp"
-            android:insetTop="0dp"
-            android:insetBottom="0dp"
-            android:minWidth="0dp"
-            android:paddingHorizontal="8dp"
-            android:text="分析:开"
-            android:textSize="11sp" />
-    </LinearLayout>
-
-    <!-- Inline Batch Blunder Scan Progress Banner (Visible only during full-game scan) -->
-    <LinearLayout
-        android:id="@+id/scanProgressContainer"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="5dp"
-        android:background="#261B12"
-        android:gravity="center_vertical"
-        android:orientation="horizontal"
-        android:paddingHorizontal="8dp"
-        android:paddingVertical="5dp"
-        android:visibility="gone">
-
-        <LinearLayout
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:orientation="vertical">
-
-            <TextView
-                android:id="@+id/tvScanProgress"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:ellipsize="end"
-                android:maxLines="1"
-                android:text="正在全盘扫描漏招..."
-                android:textColor="#FDE68A"
-                android:textSize="11.5sp" />
-
-            <ProgressBar
-                android:id="@+id/progressScan"
-                style="?android:attr/progressBarStyleHorizontal"
-                android:layout_width="match_parent"
-                android:layout_height="6dp"
-                android:layout_marginTop="3dp"
-                android:max="100"
-                android:progress="0"
-                android:progressTint="#F59E0B" />
-        </LinearLayout>
-
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/btnCancelScan"
-            style="@style/Widget.Material3.Button.OutlinedButton"
-            android:layout_width="wrap_content"
-            android:layout_height="28dp"
-            android:layout_marginStart="8dp"
-            android:insetTop="0dp"
-            android:insetBottom="0dp"
-            android:minWidth="0dp"
-            android:paddingHorizontal="8dp"
-            android:text="停止"
-            android:textSize="11sp" />
-    </LinearLayout>
-
-    <!-- MultiPV Candidate Lines (Tap any line to play its move on board!) -->
-    <LinearLayout
-        android:id="@+id/pvContainer"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="5dp"
-        android:background="#1A1A1A"
-        android:orientation="vertical"
-        android:paddingHorizontal="8dp"
-        android:paddingVertical="4dp">
-
-        <TextView
-            android:id="@+id/tvPv1"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:background="?attr/selectableItemBackground"
-            android:ellipsize="end"
-            android:fontFamily="monospace"
-            android:maxLines="1"
-            android:paddingVertical="2dp"
-            android:text="#1 等待皮卡鱼分析（点击任意候选行可直接走子）..."
-            android:textColor="#34D399"
-            android:textSize="12sp" />
-
-        <TextView
-            android:id="@+id/tvPv2"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:background="?attr/selectableItemBackground"
-            android:ellipsize="end"
-            android:fontFamily="monospace"
-            android:maxLines="1"
-            android:paddingVertical="2dp"
-            android:text=""
-            android:textColor="#38BDF8"
-            android:textSize="11.5sp"
-            android:visibility="gone" />
-
-        <TextView
-            android:id="@+id/tvPv3"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:background="?attr/selectableItemBackground"
-            android:ellipsize="end"
-            android:fontFamily="monospace"
-            android:maxLines="1"
-            android:paddingVertical="2dp"
-            android:text=""
-            android:textColor="#FBBF24"
-            android:textSize="11.5sp"
-            android:visibility="gone" />
-
-        <TextView
-            android:id="@+id/tvPv4"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:background="?attr/selectableItemBackground"
-            android:ellipsize="end"
-            android:fontFamily="monospace"
-            android:maxLines="1"
-            android:paddingVertical="1.5dp"
-            android:text=""
-            android:textColor="#C084FC"
-            android:textSize="11sp"
-            android:visibility="gone" />
-
-        <TextView
-            android:id="@+id/tvPv5"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:background="?attr/selectableItemBackground"
-            android:ellipsize="end"
-            android:fontFamily="monospace"
-            android:maxLines="1"
-            android:paddingVertical="1.5dp"
-            android:text=""
-            android:textColor="#A8A29E"
-            android:textSize="11sp"
-            android:visibility="gone" />
-    </LinearLayout>
-
-    <!-- Interactive Xiangqi Chessboard -->
-    <FrameLayout
-        android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_marginVertical="4dp"
-        android:layout_weight="1">
-
-        <com.local.xqbridge.ui.XiangqiBoardView
-            android:id="@+id/boardView"
-            android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:layout_gravity="center" />
     </FrameLayout>
-
-    <!-- Branch Indicator + Horizontal Move Strip -->
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="34dp"
-        android:background="#1A1A1A"
-        android:gravity="center_vertical"
-        android:orientation="horizontal"
-        android:paddingHorizontal="6dp">
-
-        <TextView
-            android:id="@+id/btnBackMainline"
-            android:layout_width="wrap_content"
-            android:layout_height="26dp"
-            android:layout_marginEnd="6dp"
-            android:background="#991B1B"
-            android:gravity="center"
-            android:paddingHorizontal="8dp"
-            android:text="支线·回主线"
-            android:textColor="#FEF3C7"
-            android:textSize="11sp"
-            android:textStyle="bold"
-            android:visibility="gone" />
-
-        <TextView
-            android:id="@+id/btnPlayBestInstead"
-            android:layout_width="wrap_content"
-            android:layout_height="26dp"
-            android:layout_marginEnd="6dp"
-            android:background="#065F46"
-            android:gravity="center"
-            android:paddingHorizontal="8dp"
-            android:text="改走最佳招"
-            android:textColor="#D1FAE5"
-            android:textSize="11sp"
-            android:textStyle="bold"
-            android:visibility="gone" />
-
-        <HorizontalScrollView
-            android:id="@+id/scrollMoves"
-            android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:scrollbars="none">
-
-            <LinearLayout
-                android:id="@+id/moveStripLayout"
-                android:layout_width="wrap_content"
-                android:layout_height="match_parent"
-                android:gravity="center_vertical"
-                android:orientation="horizontal" />
-        </HorizontalScrollView>
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:gravity="center_vertical" android:paddingBottom="6dp">
+        <TextView android:id="@+id/redOdds" style="@style/ReviewLabel"
+            android:textColor="@color/ochre" android:textStyle="bold" />
+        <TextView android:id="@+id/turn" style="@style/ReviewLabel" android:layout_width="0dp"
+            android:layout_weight="1" android:gravity="center" android:textSize="12sp" />
+        <TextView android:id="@+id/blackOdds" style="@style/ReviewLabel"
+            android:textColor="@color/blue" android:textStyle="bold" />
     </LinearLayout>
+    <com.local.xqbridge.ui.EvalBarView android:id="@+id/evalBar"
+        android:layout_width="match_parent" android:layout_height="4dp" android:layout_marginBottom="10dp" />
 
-    <!-- Bottom Navigation & Freedom Controls -->
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="6dp"
-        android:orientation="horizontal">
-
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/btnFirst"
-            style="@style/Widget.Material3.Button.OutlinedButton"
-            android:layout_width="0dp"
-            android:layout_height="40dp"
-            android:layout_marginEnd="3dp"
-            android:layout_weight="0.8"
-            android:insetTop="0dp"
-            android:insetBottom="0dp"
-            android:paddingHorizontal="0dp"
-            android:text="|&lt;"
-            android:textSize="13sp" />
-
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/btnPrev"
-            style="@style/Widget.Material3.Button.TonalButton"
-            android:layout_width="0dp"
-            android:layout_height="40dp"
-            android:layout_marginHorizontal="3dp"
-            android:layout_weight="1.15"
-            android:insetTop="0dp"
-            android:insetBottom="0dp"
-            android:paddingHorizontal="0dp"
-            android:text="&lt; 上步"
-            android:textSize="12sp" />
-
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/btnNext"
-            android:layout_width="0dp"
-            android:layout_height="40dp"
-            android:layout_marginHorizontal="3dp"
-            android:layout_weight="1.15"
-            android:insetTop="0dp"
-            android:insetBottom="0dp"
-            android:paddingHorizontal="0dp"
-            android:text="下步 &gt;"
-            android:textSize="12sp" />
-
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/btnLast"
-            style="@style/Widget.Material3.Button.OutlinedButton"
-            android:layout_width="0dp"
-            android:layout_height="40dp"
-            android:layout_marginHorizontal="3dp"
-            android:layout_weight="0.8"
-            android:insetTop="0dp"
-            android:insetBottom="0dp"
-            android:paddingHorizontal="0dp"
-            android:text="&gt;|"
-            android:textSize="13sp" />
-
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/btnFlip"
-            style="@style/Widget.Material3.Button.OutlinedButton"
-            android:layout_width="0dp"
-            android:layout_height="40dp"
-            android:layout_marginHorizontal="3dp"
-            android:layout_weight="0.95"
-            android:insetTop="0dp"
-            android:insetBottom="0dp"
-            android:paddingHorizontal="0dp"
-            android:text="翻转"
-            android:textSize="12sp" />
-
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/btnAiSpar"
-            style="@style/Widget.Material3.Button.OutlinedButton"
-            android:layout_width="0dp"
-            android:layout_height="40dp"
-            android:layout_marginStart="3dp"
-            android:layout_weight="1.15"
-            android:insetTop="0dp"
-            android:insetBottom="0dp"
-            android:paddingHorizontal="0dp"
-            android:text="陪练:关"
-            android:textSize="11.5sp" />
+    <LinearLayout android:id="@+id/workspace" android:layout_width="match_parent"
+        android:layout_height="0dp" android:layout_weight="1" android:orientation="vertical"
+        android:gravity="center_vertical">
+        <FrameLayout android:id="@+id/boardArea" android:layout_width="match_parent"
+            android:layout_height="0dp" android:layout_weight="1">
+            <com.local.xqbridge.ui.XiangqiBoardView android:id="@+id/boardView"
+                android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:layout_gravity="center" />
+        </FrameLayout>
+        <ScrollView android:id="@+id/controls" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:fillViewport="true" android:overScrollMode="ifContentScrolls">
+            <LinearLayout android:layout_width="match_parent"
+                android:layout_height="wrap_content" android:orientation="vertical" android:gravity="center_vertical">
+                <LinearLayout android:layout_width="match_parent" android:layout_height="46dp"
+                    android:gravity="center_vertical" android:paddingHorizontal="4dp">
+                    <TextView android:id="@+id/searchDepth" style="@style/ReviewLabel"
+                        android:minWidth="64dp" android:fontFeatureSettings="tnum" />
+                    <FrameLayout android:layout_width="0dp" android:layout_weight="1"
+                        android:layout_height="match_parent" android:layout_marginHorizontal="4dp">
+                        <TextView android:id="@+id/btnBackMainline" style="@style/ReviewLabel"
+                            android:layout_width="match_parent" android:layout_height="match_parent"
+                            android:gravity="center" android:textColor="@color/blue" android:text="支线 · 回主线"
+                            android:visibility="gone" android:background="?attr/selectableItemBackground" />
+                        <TextView android:id="@+id/btnPlayBestInstead" style="@style/ReviewLabel"
+                            android:layout_width="match_parent" android:layout_height="match_parent"
+                            android:gravity="center" android:textColor="@color/blue" android:visibility="gone"
+                            android:background="?attr/selectableItemBackground" />
+                    </FrameLayout>
+                    <com.google.android.material.button.MaterialButton android:id="@+id/btnPlayTop"
+                        style="@style/ReviewAction" android:layout_height="match_parent"
+                        android:text="@string/play_top_move" android:enabled="false" android:textColor="#116049"
+                        android:paddingHorizontal="14dp" android:insetTop="6dp" android:insetBottom="6dp"
+                        app:backgroundTint="#DDF6ED" app:icon="@drawable/ic_play_top"
+                        app:iconPadding="4dp" app:iconTint="#117857" app:cornerRadius="17dp" />
+                </LinearLayout>
+                <com.local.xqbridge.ui.MoveStripView android:id="@+id/moveStrip"
+                    android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp" />
+                <LinearLayout android:layout_width="match_parent" android:layout_height="64dp"
+                    android:gravity="center_vertical">
+                    <com.google.android.material.button.MaterialButton android:id="@+id/btnFirst"
+                        style="@style/ReviewAction.Edge" android:contentDescription="回到开局" app:icon="@drawable/ic_first" />
+                    <com.google.android.material.button.MaterialButton android:id="@+id/btnPrev"
+                        style="@style/ReviewAction.Step" android:text="上一步" app:icon="@drawable/ic_prev" />
+                    <com.google.android.material.button.MaterialButton android:id="@+id/btnNext"
+                        style="@style/ReviewAction.Step" android:text="下一步" app:icon="@drawable/ic_next" app:iconGravity="textEnd" />
+                    <com.google.android.material.button.MaterialButton android:id="@+id/btnLast"
+                        style="@style/ReviewAction.Edge" android:contentDescription="跳到末步" app:icon="@drawable/ic_last" />
+                </LinearLayout>
+                <View android:layout_width="match_parent" android:layout_height="1dp" android:background="#DAE4ED" />
+                <LinearLayout android:id="@+id/analysisButton" android:layout_width="match_parent"
+                    android:layout_height="60dp" android:gravity="center_vertical" android:paddingHorizontal="4dp"
+                    android:background="?attr/selectableItemBackground" android:stateListAnimator="@animator/press">
+                    <TextView android:id="@+id/analysisLabel" style="@style/ReviewLabel" android:text="皮卡鱼首选" />
+                    <TextView android:id="@+id/bestMove" style="@style/ReviewLabel"
+                        android:layout_width="0dp" android:layout_weight="1" android:layout_marginHorizontal="10dp"
+                        android:textSize="16sp" android:textStyle="bold" android:textColor="@color/ink" />
+                    <TextView android:id="@+id/score" style="@style/ReviewLabel"
+                        android:textColor="@color/ink" android:textSize="16sp" android:textStyle="bold"
+                        app:drawableEndCompat="@drawable/ic_up" android:drawablePadding="10dp" />
+                </LinearLayout>
+            </LinearLayout>
+        </ScrollView>
     </LinearLayout>
-
 </LinearLayout>

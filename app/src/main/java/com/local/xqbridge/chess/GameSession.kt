@@ -55,6 +55,18 @@ class GameSession {
         private set
     var blackName: String = "黑方"
         private set
+    var redUin: Long = 0
+        private set
+    var blackUin: Long = 0
+        private set
+
+    fun playerSideFor(uin: Long): Int? = when {
+        uin <= 0 || redUin == blackUin -> null
+        uin == redUin -> XiangqiRules.SIDE_RED
+        uin == blackUin -> XiangqiRules.SIDE_BLACK
+        else -> null
+    }
+
     var resultTag: String = "*"
         private set
     var rootFen: String = XiangqiRules.START_FEN
@@ -66,7 +78,11 @@ class GameSession {
         board = XiangqiRules.binitToBoard(XiangqiRules.STANDARD_BINIT),
         sideToMove = XiangqiRules.SIDE_RED
     )
-        private set
+        private set(value) {
+            field = value
+            redUin = 0
+            blackUin = 0
+        }
 
     var currentNode: MoveNode = rootNode
         private set
@@ -139,6 +155,8 @@ class GameSession {
             )
 
             rootNode = createRoot(initBoard, startSide)
+            redUin = userInfo.optLong("reduin")
+            blackUin = userInfo.optLong("blackuin")
             var cursor = rootNode
             var i = 0
             while (i + 3 < movelist.length) {

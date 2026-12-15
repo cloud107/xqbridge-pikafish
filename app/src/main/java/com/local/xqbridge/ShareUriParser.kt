@@ -109,7 +109,7 @@ object ShareUriParser {
     fun extractQipuId(input: String?): Long? {
         if (input.isNullOrBlank()) return null
         var s = input.trim()
-        // If user pasted bare numeric QipuId (e.g. 80596147921)
+        // If user pasted bare numeric QipuId
         if (Regex("^\\d{6,16}$").matches(s)) {
             return s.toLongOrNull()
         }

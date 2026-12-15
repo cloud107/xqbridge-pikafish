@@ -11,8 +11,8 @@ android {
         applicationId = "com.local.xqbridge"
         minSdk = 26
         targetSdk = 34
-        versionCode = 2
-        versionName = "2.0.0"
+        versionCode = 11
+        versionName = "2.0.9"
 
         ndk {
             abiFilters += "arm64-v8a"
@@ -54,6 +54,9 @@ android {
 }
 
 dependencies {
+    testImplementation("junit:junit:4.13.2")
+    testImplementation("org.json:json:20240303")
+
     implementation("androidx.core:core-ktx:1.13.1")
     implementation("androidx.appcompat:appcompat:1.7.0")
     implementation("com.google.android.material:material:1.12.0")

@@ -14,16 +14,18 @@
 
     <application
         android:allowBackup="false"
-        android:icon="@mipmap/ic_launcher"
+        android:icon="@mipmap/ic_general"
         android:label="@string/app_name"
         android:largeHeap="true"
-        android:roundIcon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_general"
         android:supportsRtl="true"
         android:theme="@style/Theme.XQBridge"
         android:usesCleartextTraffic="true">
 
         <activity
             android:name=".MainActivity"
+            android:icon="@mipmap/ic_general"
+            android:roundIcon="@mipmap/ic_general"
             android:configChanges="orientation|screenSize|keyboardHidden"
             android:exported="true"
             android:launchMode="singleTop">

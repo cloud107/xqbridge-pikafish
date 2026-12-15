@@ -1,0 +1,11 @@
+AndroidX and Material Components for Android (The Android Open Source Project, Google),
+Kotlin and kotlinx.coroutines (JetBrains), OkHttp and Okio (Square) are distributed
+under the Apache License 2.0. See Apache-2.0.txt and the notices in the libraries.
+
+Pikafish and its Android JNI bridge
+https://github.com/official-pikafish/Pikafish
+https://github.com/zfdang/chinese-chess-fish-android/tree/c89b333dc9999742c772ff43bcb1c16d8a290853
+See assets/pikafish/ for GPLv3, NNUE terms, Android attribution and version information.
+Source for this build and Android adaptations: https://github.com/cloud107/xqbridge-pikafish
+
+Opening book source and attribution: see assets/openings.txt.

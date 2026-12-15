@@ -1,11 +1,15 @@
 package com.local.xqbridge.ui
 
+import android.animation.ValueAnimator
 import android.annotation.SuppressLint
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapShader
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
+import android.graphics.Shader
 import android.graphics.Typeface
 import android.util.AttributeSet
 import android.view.MotionEvent
@@ -18,6 +22,7 @@ import kotlin.math.hypot
 import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlin.math.sin
+import kotlin.random.Random
 
 data class EngineArrow(
     val move: ChessMove,
@@ -43,8 +48,15 @@ class XiangqiBoardView @JvmOverloads constructor(
     private var engineArrows: List<EngineArrow> = emptyList()
     var isFlipped: Boolean = false
         set(value) {
+            if (field == value) return
             field = value
+            clearSelection()
             invalidate()
+            if (ValueAnimator.areAnimatorsEnabled()) {
+                scaleX = 0.97f
+                scaleY = 0.97f
+                animate().scaleX(1f).scaleY(1f).setDuration(220).setInterpolator(ReviewMotion).start()
+            }
         }
 
     private var selectedCol: Int = -1
@@ -59,28 +71,62 @@ class XiangqiBoardView @JvmOverloads constructor(
     private val badgeRect = RectF()
     private val arrowPath = Path()
 
-    private val bgBoardPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFE2BE8B.toInt() }
-    private val borderOuterPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = 0xFF432818.toInt()
-        style = Paint.Style.STROKE
+    private val bgBoardPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
+        color = 0xFFEDC897.toInt()
     }
+    private var travel: ValueAnimator? = null
+    private var moving: ChessMove? = null
+    private var progress = 1f
+    private var fromCol = 0f
+    private var fromRow = 0f
+    private var captured = -1
+
+    // Bake a fixed, subtle wood grain once per size, outside the frame loop.
+    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+        super.onSizeChanged(w, h, oldw, oldh)
+        if (w <= 0 || h <= 0) return
+        val surface = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(surface)
+        canvas.drawColor(bgBoardPaint.color)
+        canvas.scale(w / 360f, h / 418f)
+        val rng = Random(483)
+        val grain = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeCap = Paint.Cap.ROUND
+        }
+        val path = Path()
+        repeat(310) {
+            val y = rng.nextFloat() * 430f - 6f
+            val x = rng.nextFloat() * 510f - 160f
+            val length = 34f + rng.nextFloat() * 430f
+            val bend = 6f * sin(y / 27f)
+            path.rewind()
+            path.moveTo(x, y)
+            path.rCubicTo(length * .3f, bend, length * .65f, -bend, length, bend * .6f)
+            grain.color = if (rng.nextBoolean()) 0x16B37338 else 0x22FFF5D6
+            grain.strokeWidth = 0.25f + rng.nextFloat() * 1.2f
+            canvas.drawPath(path, grain)
+        }
+        bgBoardPaint.shader = BitmapShader(surface, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
+    }
+
     private val gridPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = 0xFF4A2C18.toInt()
+        color = 0xFF92683F.toInt()
         style = Paint.Style.STROKE
     }
     private val riverTextPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = 0xAA4A2C18.toInt()
+        color = 0xFF6C4729.toInt()
         textAlign = Paint.Align.CENTER
         typeface = Typeface.create(Typeface.SERIF, Typeface.BOLD)
     }
     private val coordPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = 0xBB4A2C18.toInt()
+        color = 0xFF6C4729.toInt()
         textAlign = Paint.Align.CENTER
         typeface = Typeface.MONOSPACE
     }
 
     private val pieceShadowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x44000000 }
-    private val pieceFillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFFAF3E3.toInt() }
+    private val pieceFillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFFFF3DC.toInt() }
     private val pieceRimPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
     private val pieceTextPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         textAlign = Paint.Align.CENTER
@@ -88,7 +134,7 @@ class XiangqiBoardView @JvmOverloads constructor(
     }
 
     private val lastMovePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = 0xFFD97706.toInt()
+        color = 0xFF3587BC.toInt()
         style = Paint.Style.STROKE
     }
     private val selectedPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -127,13 +173,37 @@ class XiangqiBoardView @JvmOverloads constructor(
     fun updateState(
         newBoard: Array<IntArray>,
         newSideToMove: Int,
-        newLastMove: ChessMove?
+        newLastMove: ChessMove?,
+        step: ChessMove? = null
     ) {
+        // Only animate parent/child transitions. A jump never invents a move.
+        val previous = moving
+        travel?.cancel()
+        moving = null
+        if (step != null && isLaidOut) {
+            val reversing = previous != null && previous.tc == step.fc && previous.tr == step.fr
+            fromCol = if (reversing) fromCol + (step.fc - fromCol) * progress else step.fc.toFloat()
+            fromRow = if (reversing) fromRow + (step.fr - fromRow) * progress else step.fr.toFloat()
+            captured = board[step.tr][step.tc]
+            moving = step
+            progress = 0f
+            travel = ReviewMotion.animate(265) {
+                progress = it
+                if (it >= 1f) moving = null
+                invalidate()
+            }
+        }
         board = XiangqiRules.cloneBoard(newBoard)
         sideToMove = newSideToMove
         lastMove = newLastMove
         clearSelection()
         invalidate()
+    }
+
+    override fun onDetachedFromWindow() {
+        travel?.cancel()
+        moving = null
+        super.onDetachedFromWindow()
     }
 
     fun setArrows(arrows: List<EngineArrow>) {
@@ -154,8 +224,8 @@ class XiangqiBoardView @JvmOverloads constructor(
             super.onMeasure(widthMeasureSpec, heightMeasureSpec)
             return
         }
-        // Ideal aspect ratio ~ 9.4 : 10.6 (including piece radius & file labels)
-        val ratio = 9.4f / 10.6f
+        // Ideal aspect ratio ~ 9.24 : 10.72 (including piece radius & file labels)
+        val ratio = 9.24f / 10.72f
         var w = availW.toFloat()
         var h = w / ratio
         if (h > availH) {
@@ -168,11 +238,11 @@ class XiangqiBoardView @JvmOverloads constructor(
     private fun computeGeometry() {
         val w = width.toFloat()
         val h = height.toFloat()
-        cellSize = min(w / 9.35f, h / 10.55f)
+        cellSize = min(w / 9.24f, h / 10.72f)
         originX = (w - 8f * cellSize) / 2f
         originY = (h - 9f * cellSize) / 2f
         val padX = cellSize * 0.62f
-        val padY = cellSize * 0.72f
+        val padY = cellSize * 0.86f
         boardRect.set(
             originX - padX,
             originY - padY,
@@ -196,30 +266,18 @@ class XiangqiBoardView @JvmOverloads constructor(
         if (width <= 0 || height <= 0) return
         computeGeometry()
 
-        val corner = cellSize * 0.18f
+        val corner = cellSize * 0.38f
         canvas.drawRoundRect(boardRect, corner, corner, bgBoardPaint)
-
-        // Outer decorative frame
-        borderOuterPaint.strokeWidth = cellSize * 0.055f
-        val framePad = cellSize * 0.14f
-        canvas.drawRect(
-            originX - framePad,
-            originY - framePad,
-            originX + 8f * cellSize + framePad,
-            originY + 9f * cellSize + framePad,
-            borderOuterPaint
-        )
-
         drawGridAndMarkers(canvas)
         drawCoordinates(canvas)
         drawLastMoveAndCheck(canvas)
         drawPieces(canvas)
         drawSelectionAndLegalMoves(canvas)
-        drawEngineArrows(canvas)
+        if (moving == null) drawEngineArrows(canvas)
     }
 
     private fun drawGridAndMarkers(canvas: Canvas) {
-        gridPaint.strokeWidth = cellSize * 0.032f
+        gridPaint.strokeWidth = cellSize * 0.026f
 
         // 10 horizontal rank lines
         for (r in 0..9) {
@@ -283,10 +341,10 @@ class XiangqiBoardView @JvmOverloads constructor(
     }
 
     private fun drawCoordinates(canvas: Canvas) {
-        coordPaint.textSize = cellSize * 0.24f
+        coordPaint.textSize = cellSize * 0.27f
         val redFiles = "九八七六五四三二一"
-        val topY = originY - cellSize * 0.45f
-        val botY = originY + 9f * cellSize + cellSize * 0.60f
+        val topY = originY - cellSize * 0.53f
+        val botY = originY + 9f * cellSize + cellSize * 0.74f
         for (vc in 0..8) {
             val x = originX + vc * cellSize
             val topLabel = if (isFlipped) redFiles[8 - vc].toString() else (vc + 1).toString()
@@ -303,7 +361,9 @@ class XiangqiBoardView @JvmOverloads constructor(
             val fy = boardToScreenY(mv.fr)
             val tx = boardToScreenX(mv.tc)
             val ty = boardToScreenY(mv.tr)
-            canvas.drawCircle(fx, fy, cellSize * 0.18f, lastMovePaint)
+            lastMovePaint.style = Paint.Style.FILL
+            canvas.drawCircle(fx, fy, cellSize * 0.10f, lastMovePaint)
+            lastMovePaint.style = Paint.Style.STROKE
             canvas.drawCircle(tx, ty, cellSize * 0.47f, lastMovePaint)
         }
 
@@ -328,34 +388,39 @@ class XiangqiBoardView @JvmOverloads constructor(
     }
 
     private fun drawPieces(canvas: Canvas) {
-        val radius = cellSize * 0.435f
-        val innerRadius = cellSize * 0.365f
-        pieceTextPaint.textSize = cellSize * 0.48f
-        val fm = pieceTextPaint.fontMetrics
-        val textOffset = -(fm.ascent + fm.descent) / 2f
-
-        for (r in 0..9) {
-            for (c in 0..8) {
-                val p = board[r][c]
-                if (p == -1) continue
-                val cx = boardToScreenX(c)
-                val cy = boardToScreenY(r)
-                val isRed = XiangqiRules.pieceSide(p) == XiangqiRules.SIDE_RED
-                val inkColor = if (isRed) 0xFFB91C1C.toInt() else 0xFF18181B.toInt()
-
-                canvas.drawCircle(cx, cy + cellSize * 0.04f, radius, pieceShadowPaint)
-                canvas.drawCircle(cx, cy, radius, pieceFillPaint)
-
-                pieceRimPaint.color = inkColor
-                pieceRimPaint.strokeWidth = cellSize * 0.042f
-                canvas.drawCircle(cx, cy, radius - cellSize * 0.02f, pieceRimPaint)
-                pieceRimPaint.strokeWidth = cellSize * 0.022f
-                canvas.drawCircle(cx, cy, innerRadius, pieceRimPaint)
-
-                pieceTextPaint.color = inkColor
-                canvas.drawText(XiangqiRules.pieceLabel(p), cx, cy + textOffset, pieceTextPaint)
-            }
+        val step = moving
+        pieceTextPaint.textSize = cellSize * 0.52f
+        val offset = -(pieceTextPaint.ascent() + pieceTextPaint.descent()) / 2f
+        for (r in 0..9) for (c in 0..8) {
+            val piece = board[r][c]
+            if (piece == -1 || (step != null && r == step.tr && c == step.tc)) continue
+            drawPiece(canvas, piece, boardToScreenX(c), boardToScreenY(r), offset)
         }
+        if (step != null) {
+            val tx = boardToScreenX(step.tc)
+            val ty = boardToScreenY(step.tr)
+            if (captured != -1 && progress < .98f) {
+                canvas.save()
+                canvas.scale(1f - progress, 1f - progress, tx, ty)
+                drawPiece(canvas, captured, tx, ty, offset)
+                canvas.restore()
+            }
+            val remaining = (1f - progress) * cellSize * if (isFlipped) -1f else 1f
+            drawPiece(canvas, board[step.tr][step.tc],
+                tx + (fromCol - step.tc) * remaining, ty + (fromRow - step.tr) * remaining, offset)
+        }
+    }
+
+    private fun drawPiece(canvas: Canvas, piece: Int, x: Float, y: Float, offset: Float) {
+        val red = XiangqiRules.pieceSide(piece) == XiangqiRules.SIDE_RED
+        val ink = if (red) 0xFFB51F1C.toInt() else 0xFF1A1B1F.toInt()
+        canvas.drawCircle(x, y + cellSize * .044f, cellSize * .435f, pieceShadowPaint)
+        canvas.drawCircle(x, y, cellSize * .435f, pieceFillPaint)
+        pieceRimPaint.color = ink
+        pieceRimPaint.strokeWidth = cellSize * .024f
+        canvas.drawCircle(x, y, cellSize * .366f, pieceRimPaint)
+        pieceTextPaint.color = ink
+        canvas.drawText(XiangqiRules.pieceLabel(piece), x, y + offset, pieceTextPaint)
     }
 
     private fun drawSelectionAndLegalMoves(canvas: Canvas) {

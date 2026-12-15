@@ -12,7 +12,7 @@ The project has evolved from a simple PGN bridge into a **complete v2.0.0 All-in
 - **Tiantian Xiangqi One-Tap Import**:
   - Intercepting `分享 -> QQ -> 皮卡鱼复盘（一键导谱）` (`mqqapi://share/to_fri`) verified end-to-end on device.
   - Official QQ OAuth2 (`client_id=100880170`) completed by user; credentials are persisted on-device in `/data/data/com.local.xqbridge/shared_prefs/xqbridge_auth.xml` (preserved across `adb install -r`).
-  - WebSocket JCE/TEA/Zlib fetch (`wss://wxlogin.qqchess.qq.com:443`, `cmd=85001` + `cmd=85054`) verified on real 29-round game (`哈哈哈 vs Memory`, cached on device at `cache/last_qipu_data.json`).
+  - WebSocket JCE/TEA/Zlib fetch (`wss://wxlogin.qqchess.qq.com:443`, `cmd=85001` + `cmd=85054`) verified on real 29-round game (cached on device at `cache/last_qipu_data.json`).
   - Standalone Python verifier `scripts/xq_to_pgn.py --self-test` passes.
 - **Bundled Native Pikafish 2026-09-06 Engine**:
   - `libpikafish_dotprod.so` (`armv8.2-dotprod`) auto-selected on Snapdragon 8 Gen 3; 48.4 MiB `pikafish-2026-09-06.nnue` extracted cleanly to `files/pikafish/2026-09-06/pikafish.nnue`.
@@ -71,7 +71,7 @@ We explained two tips using the current app (tapping `#1` repeatedly to walk out
 
 Do **not** commit these files to Git:
 - `./local.properties` — contains `sdk.dir=/Users/cloud/Library/Android/sdk`.
-- `./samples/` — contains local debug captures (`last_share_dump.json`, `last_qipu_data.json`, `80596147921.pgn`, `last_http_probe.txt`) with real QQ UINs/OpenID; useful locally for offline testing of `scripts/xq_to_pgn.py` and parsers.
+- `./samples/` — contains local debug captures (`last_share_dump.json`, `last_qipu_data.json`, `<game>.pgn`, `last_http_probe.txt`) with real QQ UINs/OpenID; useful locally for offline testing of `scripts/xq_to_pgn.py` and parsers.
 - `./app/build/`, `./.gradle/`, `./.kotlin/` — Gradle/Kotlin build artifacts.
 
 ---

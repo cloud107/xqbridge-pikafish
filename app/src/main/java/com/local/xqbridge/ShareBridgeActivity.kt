@@ -30,7 +30,6 @@ class ShareBridgeActivity : Activity() {
 
         if (action == Intent.ACTION_VIEW && dataUri != null && dataUri.scheme == "mqqapi") {
             val captured = ShareUriParser.parseMqqApiUri(dataUri)
-            Log.i(TAG, "=== CAPTURED MQQAPI ===\n${captured.toJsonString()}")
 
             if (!captured.isTiantianXiangqi()) {
                 // Transparently forward non-Tiantian-Xiangqi QQ shares to QQ
@@ -53,7 +52,6 @@ class ShareBridgeActivity : Activity() {
 
         if (action == Intent.ACTION_SEND) {
             val sharedText = incoming.getStringExtra(Intent.EXTRA_TEXT).orEmpty()
-            Log.i(TAG, "=== CAPTURED ACTION_SEND ===\n$sharedText")
             val mainIntent = Intent(this, MainActivity::class.java).apply {
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
                 putExtra(EXTRA_CAPTURED_TEXT, sharedText)

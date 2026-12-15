@@ -92,7 +92,12 @@ data class EngineSnapshot(
     val nodesId: Int,
     val pvLines: List<PvLine>,
     val completedBestMove: ChessMove? = null
-)
+) {
+    fun topLineFor(nodeId: Int): PvLine? {
+        if (nodesId != nodeId || nodesId == -1) return null
+        return pvLines.firstOrNull { it.rank == 1 && it.firstMove != null }
+    }
+}
 
 /**
  * Thread-safe, race-free UCI state machine driving `PikafishEngineService`.

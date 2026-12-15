@@ -3,4 +3,8 @@
     <string name="app_name">皮卡鱼复盘</string>
     <string name="share_entry_label">皮卡鱼复盘 (一键导谱)</string>
     <string name="tile_label">皮卡鱼复盘</string>
+    <string name="play_top_move">走首选</string>
+    <string name="search_depth">深度 %1$s</string>
+    <string name="my_player">我的棋手 · 自动朝向</string>
+    <string name="check_opening">查脱谱</string>
 </resources>

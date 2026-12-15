@@ -32,8 +32,14 @@ class QuickImportTileService : TileService() {
             )
             startActivityAndCollapse(pi)
         } else {
-            @Suppress("DEPRECATION")
-            startActivityAndCollapse(intent)
+            openOnLegacyAndroid(intent)
         }
+    }
+
+    // The PendingIntent overload only exists from API 34. This path is API 26–33.
+    @android.annotation.SuppressLint("StartActivityAndCollapseDeprecated")
+    @Suppress("DEPRECATION")
+    private fun openOnLegacyAndroid(intent: Intent) {
+        startActivityAndCollapse(intent)
     }
 }

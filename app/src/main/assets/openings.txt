@@ -1,0 +1,6 @@
+Chinese Chess Practical Dataset (CCPD) © 2026 Yu-Han Tseng
+https://github.com/Yvonne761/Chinese-Chess-Practical-Dataset/tree/368a47a947773dd8692c026e286dd19b6277b993
+Creative Commons Attribution 4.0 International
+https://creativecommons.org/licenses/by/4.0/
+Adaptation: scripts/BuildOpeningBook.java deduplicates standard-start PGNs from 對局 and 開局,
+validates up to the first 24 plies, and aggregates move counts by board and side to move.

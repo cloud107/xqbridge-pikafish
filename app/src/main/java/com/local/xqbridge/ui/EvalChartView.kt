@@ -29,8 +29,8 @@ class EvalChartView @JvmOverloads constructor(
 
     var onSelectPly: ((EvalPoint) -> Unit)? = null
 
-    private val bgTopPaint = Paint().apply { color = 0xFF2B1618.toInt() } // Red advantage half
-    private val bgBotPaint = Paint().apply { color = 0xFF151922.toInt() } // Black advantage half
+    private val bgTopPaint = Paint().apply { color = 0xFFFFF6DE.toInt() } // Red advantage half
+    private val bgBotPaint = Paint().apply { color = 0xFFEAF5FF.toInt() } // Black advantage half
     private val midLinePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = 0x66A8A29E
         strokeWidth = 2f
@@ -38,11 +38,11 @@ class EvalChartView @JvmOverloads constructor(
         pathEffect = DashPathEffect(floatArrayOf(8f, 6f), 0f)
     }
     private val fillRedPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = 0x44DC2626
+        color = 0x33E9A823
         style = Paint.Style.FILL
     }
     private val curvePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = 0xFFF5F5F4.toInt()
+        color = 0xFF23527A.toInt()
         strokeWidth = 4f
         style = Paint.Style.STROKE
         strokeJoin = Paint.Join.ROUND
@@ -66,7 +66,7 @@ class EvalChartView @JvmOverloads constructor(
         strokeWidth = 2.5f
     }
     private val labelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = 0xAA9CA3AF.toInt()
+        color = 0xFF53617A.toInt()
         textSize = 26f
     }
 

@@ -4,6 +4,7 @@ import android.content.ClipboardManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
 import android.net.Uri
@@ -12,43 +13,47 @@ import android.util.Log
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
+import android.widget.ArrayAdapter
 import android.widget.CheckBox
 import android.widget.EditText
-import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.ScrollView
 import android.widget.SeekBar
 import android.widget.Spinner
-import android.widget.ArrayAdapter
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
+import com.google.android.material.bottomsheet.BottomSheetBehavior
+import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.google.android.material.button.MaterialButton
 import com.local.xqbridge.chess.BlunderAnalyzer
+import com.local.xqbridge.chess.ChessMove
 import com.local.xqbridge.chess.GameReviewReport
 import com.local.xqbridge.chess.GameSession
 import com.local.xqbridge.chess.MoveGrade
 import com.local.xqbridge.chess.MoveNode
 import com.local.xqbridge.chess.MoveReview
+import com.local.xqbridge.chess.OpeningBook
 import com.local.xqbridge.chess.XiangqiRules
 import com.local.xqbridge.engine.EngineSettings
 import com.local.xqbridge.engine.EngineSnapshot
 import com.local.xqbridge.engine.PikafishController
-import com.local.xqbridge.engine.PvLine
 import com.local.xqbridge.ui.EngineArrow
 import com.local.xqbridge.ui.EvalBarView
 import com.local.xqbridge.ui.EvalChartView
+import com.local.xqbridge.ui.MoveStripView
 import com.local.xqbridge.ui.XiangqiBoardView
+import java.io.File
+import kotlin.math.roundToInt
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.io.File
 
 class MainActivity : AppCompatActivity() {
 
@@ -61,6 +66,7 @@ class MainActivity : AppCompatActivity() {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private val game = GameSession()
+    private val openingBook by lazy { assets.open("openings.bin").use { OpeningBook(it) } }
     private lateinit var engine: PikafishController
 
     private lateinit var tvGameHeader: TextView
@@ -77,18 +83,28 @@ class MainActivity : AppCompatActivity() {
     private lateinit var boardView: XiangqiBoardView
     private lateinit var btnBackMainline: TextView
     private lateinit var btnPlayBestInstead: TextView
-    private lateinit var scrollMoves: HorizontalScrollView
-    private lateinit var moveStripLayout: LinearLayout
+    private lateinit var moveStrip: MoveStripView
+    private lateinit var sheet: BottomSheetDialog
+    private lateinit var panel: View
+    private lateinit var btnPlayTop: MaterialButton
+    private lateinit var searchDepth: TextView
+    private var orientedRoot: MoveNode? = null
+    private var orientedAccount: Long? = null
+    private var playerSide: Int? = null
+    private val playerPrefs by lazy { getSharedPreferences("review_player", MODE_PRIVATE) }
+    private lateinit var bestMove: TextView
+    private lateinit var score: TextView
+    private var displayedNode: MoveNode? = null
     private lateinit var btnAiSpar: MaterialButton
 
     private var lastCaptured: CapturedShare? = null
     private var pendingCapture: CapturedShare? = null
-    private var latestPvLines: List<PvLine> = emptyList()
+    private var latestAnalysis: EngineSnapshot? = null
     private var latestReport: GameReviewReport? = null
     private var reviewSideFilter: Int = 0 // 0=全部, 1=仅红方, 2=仅黑方
     private var reviewIncludeInacc: Boolean = false
     private var reviewSortBySeverity: Boolean = false
-    private var defaultSubStatus: String = "天天象棋「分享→QQ→皮卡鱼复盘」直达 · 点击棋盘任意位置自由拆棋"
+    private lateinit var uiSettings: EngineSettings
 
     private val qqAuthLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
@@ -109,29 +125,47 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
 
+        configureLayout()
+        panel = layoutInflater.inflate(R.layout.review_sheet, findViewById<ViewGroup>(android.R.id.content), false)
+        sheet = BottomSheetDialog(this).apply {
+            setContentView(panel)
+            behavior.skipCollapsed = true
+            setOnShowListener {
+                behavior.state = BottomSheetBehavior.STATE_EXPANDED
+                panel.scrollTo(0, 0)
+            }
+        }
+        btnPlayTop = findViewById(R.id.btnPlayTop)
+        searchDepth = findViewById(R.id.searchDepth)
+        bestMove = findViewById(R.id.bestMove)
+        score = findViewById(R.id.score)
         tvGameHeader = findViewById(R.id.tvGameHeader)
         tvSubStatus = findViewById(R.id.tvSubStatus)
         btnBlunderScan = findViewById(R.id.btnBlunderScan)
         evalBar = findViewById(R.id.evalBar)
-        tvEngineInfo = findViewById(R.id.tvEngineInfo)
-        btnToggleEngine = findViewById(R.id.btnToggleEngine)
+        tvEngineInfo = panel.findViewById(R.id.tvEngineInfo)
+        btnToggleEngine = panel.findViewById(R.id.btnToggleEngine)
         scanProgressContainer = findViewById(R.id.scanProgressContainer)
         tvScanProgress = findViewById(R.id.tvScanProgress)
         progressScan = findViewById(R.id.progressScan)
         btnCancelScan = findViewById(R.id.btnCancelScan)
         pvViews = listOf(
-            findViewById(R.id.tvPv1),
-            findViewById(R.id.tvPv2),
-            findViewById(R.id.tvPv3),
-            findViewById(R.id.tvPv4),
-            findViewById(R.id.tvPv5)
+            panel.findViewById(R.id.tvPv1),
+            panel.findViewById(R.id.tvPv2),
+            panel.findViewById(R.id.tvPv3),
+            panel.findViewById(R.id.tvPv4),
+            panel.findViewById(R.id.tvPv5)
         )
         boardView = findViewById(R.id.boardView)
         btnBackMainline = findViewById(R.id.btnBackMainline)
         btnPlayBestInstead = findViewById(R.id.btnPlayBestInstead)
-        scrollMoves = findViewById(R.id.scrollMoves)
-        moveStripLayout = findViewById(R.id.moveStripLayout)
-        btnAiSpar = findViewById(R.id.btnAiSpar)
+        moveStrip = findViewById(R.id.moveStrip)
+        moveStrip.onSelect = {
+            disableAiSparIfActive()
+            game.jumpToNode(it)
+            syncUiAndAnalyze()
+        }
+        btnAiSpar = panel.findViewById(R.id.btnAiSpar)
 
         engine = PikafishController(applicationContext) { snap ->
             onEngineSnapshot(snap)
@@ -150,44 +184,100 @@ class MainActivity : AppCompatActivity() {
         handleIncomingIntent(intent)
     }
 
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        configureLayout()
+    }
+
+    private fun configureLayout() {
+        val wide = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+        val space = findViewById<LinearLayout>(R.id.workspace)
+        val board = findViewById<View>(R.id.boardArea)
+        val controls = findViewById<View>(R.id.controls)
+        val fill = LinearLayout.LayoutParams.MATCH_PARENT
+        space.orientation = if (wide) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL
+        board.layoutParams = if (wide) LinearLayout.LayoutParams(0, fill, 1f) else LinearLayout.LayoutParams(fill, 0, 1f)
+        controls.layoutParams = if (wide) LinearLayout.LayoutParams(0, fill, 1.3f)
+            else LinearLayout.LayoutParams(fill, LinearLayout.LayoutParams.WRAP_CONTENT)
+    }
+
+    private fun openPanel(analysis: Boolean) {
+        panel.findViewById<TextView>(R.id.sheetTitle).text = if (analysis) "皮卡鱼分析" else "复盘设置"
+        panel.findViewById<View>(R.id.pvContainer).visibility = if (analysis) View.VISIBLE else View.GONE
+        panel.findViewById<View>(R.id.toolsRow).visibility = if (analysis) View.GONE else View.VISIBLE
+        panel.findViewById<View>(R.id.btnMyPlayer).visibility =
+            if (!analysis && game.redUin > 0 && game.blackUin > 0 && game.redUin != game.blackUin) View.VISIBLE else View.GONE
+        val animated = android.animation.ValueAnimator.areAnimatorsEnabled()
+        sheet.window?.setWindowAnimations(if (animated) R.style.ReviewSheetMotion else 0)
+        sheet.setDismissWithAnimation(animated)
+        sheet.show()
+    }
+
     override fun onDestroy() {
+        sheet.setDismissWithAnimation(false)
+        sheet.dismiss()
         super.onDestroy()
         engine.destroy()
         scope.cancel()
     }
 
     private fun setupControls() {
+        findViewById<View>(R.id.btnMore).setOnClickListener { openPanel(false) }
+        findViewById<View>(R.id.analysisButton).setOnClickListener { openPanel(true) }
+        panel.findViewById<View>(R.id.closeSheet).setOnClickListener { sheet.dismiss() }
+        findViewById<View>(R.id.btnOpening).setOnClickListener { button ->
+            val root = game.rootNode
+            button.isEnabled = false
+            scope.launch {
+                try {
+                    val book = withContext(Dispatchers.IO) { openingBook }
+                    if (root === game.rootNode && !isFinishing) showOpeningReport(book)
+                } catch (e: java.io.IOException) {
+                    Toast.makeText(this@MainActivity, "开局库读取失败", Toast.LENGTH_SHORT).show()
+                } finally {
+                    button.isEnabled = true
+                }
+            }
+        }
         btnBlunderScan.setOnClickListener {
             onBlunderScanClicked()
         }
         btnCancelScan.setOnClickListener {
             engine.cancelBatchScan()
         }
-        findViewById<MaterialButton>(R.id.btnMenuTools).setOnClickListener {
+        panel.findViewById<MaterialButton>(R.id.btnMenuTools).setOnClickListener {
+            sheet.dismiss()
             showToolsDialog()
         }
-        findViewById<MaterialButton>(R.id.btnEngineConfig).setOnClickListener {
+        panel.findViewById<MaterialButton>(R.id.btnEngineConfig).setOnClickListener {
+            sheet.dismiss()
             showEngineSettingsDialog()
         }
 
         btnToggleEngine.setOnClickListener {
-            val cur = engine.getSettings()
-            val updated = cur.copy(enabled = !cur.enabled)
+            val cur = uiSettings
+            val updated = cur.copy(enabled = !cur.enabled, aiPlaySide = 0)
             engine.updateSettings(updated)
             updateEngineToggleUi(updated)
-            if (!updated.enabled) {
-                boardView.setArrows(emptyList())
-            } else {
-                triggerAnalysis()
-            }
+            triggerAnalysis()
+        }
+
+        btnPlayTop.setOnClickListener {
+            val node = game.currentNode
+            if (!btnPlayTop.isEnabled || engine.isBatchScanning()) return@setOnClickListener
+            val move = latestAnalysis?.topLineFor(node.id)?.firstMove ?: return@setOnClickListener
+            if (game.playMove(move) != null) syncUiAndAnalyze()
         }
 
         // Tapping any PV line plays its first move right onto the board!
         pvViews.forEachIndexed { index, tv ->
             tv.setOnClickListener {
-                val pv = latestPvLines.getOrNull(index) ?: return@setOnClickListener
+                val snap = latestAnalysis ?: return@setOnClickListener
+                if (snap.nodesId != game.currentNode.id || engine.isBatchScanning()) return@setOnClickListener
+                val pv = snap.pvLines.getOrNull(index) ?: return@setOnClickListener
                 val mv = pv.firstMove ?: return@setOnClickListener
                 if (game.playMove(mv) != null) {
+                    sheet.dismiss()
                     syncUiAndAnalyze()
                 }
             }
@@ -245,11 +335,16 @@ class MainActivity : AppCompatActivity() {
             game.stepLast()
             syncUiAndAnalyze()
         }
-        findViewById<MaterialButton>(R.id.btnFlip).setOnClickListener {
+        panel.findViewById<MaterialButton>(R.id.btnFlip).setOnClickListener {
+            sheet.dismiss()
             boardView.isFlipped = !boardView.isFlipped
         }
+        panel.findViewById<View>(R.id.btnMyPlayer).setOnClickListener {
+            sheet.dismiss()
+            showPlayerPicker()
+        }
         btnAiSpar.setOnClickListener {
-            val cur = engine.getSettings()
+            val cur = uiSettings
             val nextMode = when (cur.aiPlaySide) {
                 0 -> XiangqiRules.SIDE_BLACK
                 XiangqiRules.SIDE_BLACK -> XiangqiRules.SIDE_RED
@@ -258,6 +353,7 @@ class MainActivity : AppCompatActivity() {
             val updated = cur.copy(aiPlaySide = nextMode, enabled = true)
             engine.updateSettings(updated)
             updateEngineToggleUi(updated)
+            if (nextMode != 0) boardView.isFlipped = nextMode == XiangqiRules.SIDE_RED
             val tip = when (nextMode) {
                 XiangqiRules.SIDE_BLACK -> "陪练已开启：皮卡鱼执黑自动应子"
                 XiangqiRules.SIDE_RED -> "陪练已开启：皮卡鱼执红自动应子"
@@ -270,8 +366,37 @@ class MainActivity : AppCompatActivity() {
         updateEngineToggleUi(engine.getSettings())
     }
 
+    private fun showPlayerPicker() {
+        val account = QqAuthStore.load(this).uin
+        val key = "player_$account"
+        val root = game.rootNode
+        val choices = arrayOf("红方 · ${game.redName}", "黑方 · ${game.blackName}", "恢复登录账号识别")
+        val selected = when (playerPrefs.getLong(key, 0)) {
+            game.redUin -> 0
+            game.blackUin -> 1
+            else -> -1
+        }
+        AlertDialog.Builder(this)
+            .setTitle("我的棋手 · 默认在下方")
+            .setSingleChoiceItems(choices, selected) { dialog, index ->
+                dialog.dismiss()
+                if (game.rootNode !== root) return@setSingleChoiceItems
+                val editor = playerPrefs.edit()
+                when (index) {
+                    0 -> editor.putLong(key, game.redUin)
+                    1 -> editor.putLong(key, game.blackUin)
+                    else -> editor.remove(key)
+                }
+                editor.apply()
+                orientedRoot = null
+                syncUiAndAnalyze()
+            }
+            .setNegativeButton("取消", null)
+            .show()
+    }
+
     private fun disableAiSparIfActive() {
-        val cur = engine.getSettings()
+        val cur = uiSettings
         if (cur.aiPlaySide != 0) {
             val updated = cur.copy(aiPlaySide = 0)
             engine.updateSettings(updated)
@@ -280,11 +405,18 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun updateEngineToggleUi(s: EngineSettings) {
-        btnToggleEngine.text = if (s.enabled) "分析:开" else "分析:停"
+        // Settings reach the engine on its controller thread after this UI event.
+        uiSettings = s
+        findViewById<TextView>(R.id.analysisLabel).text = when (s.aiPlaySide) {
+            XiangqiRules.SIDE_RED -> "陪练执红"
+            XiangqiRules.SIDE_BLACK -> "陪练执黑"
+            else -> "皮卡鱼首选"
+        }
+        btnToggleEngine.text = if (s.enabled) "暂停分析" else "开启分析"
         btnAiSpar.text = when (s.aiPlaySide) {
-            XiangqiRules.SIDE_BLACK -> "陪练:AI黑"
-            XiangqiRules.SIDE_RED -> "陪练:AI红"
-            else -> "陪练:关"
+            XiangqiRules.SIDE_BLACK -> "陪练执黑"
+            XiangqiRules.SIDE_RED -> "陪练执红"
+            else -> "开启陪练"
         }
     }
 
@@ -300,17 +432,10 @@ class MainActivity : AppCompatActivity() {
                 fallbackTitle = lastCaptured?.title.orEmpty(),
                 fallbackDesc = lastCaptured?.description.orEmpty()
             )
-            if (ok) {
-                val rounds = (game.getMainlinePlyCount() + 1) / 2
-                defaultSubStatus = "已加载上次对局（共 $rounds 回合）· 点「查漏招」可一键找出双方臭棋"
-                tvSubStatus.text = defaultSubStatus
-                return
-            }
+            if (ok) return
         }
         val pgnFile = PgnExporter.getLatestPgnFile(this)
         if (pgnFile != null && game.loadFromPgn(pgnFile.readText())) {
-            defaultSubStatus = "已恢复缓存棋谱 · 点击棋盘任意棋子可自由走支线"
-            tvSubStatus.text = defaultSubStatus
             return
         }
         game.resetToStandardStart()
@@ -327,18 +452,42 @@ class MainActivity : AppCompatActivity() {
 
     private fun syncUiAndAnalyze() {
         val node = game.currentNode
-        val totalMainPlies = game.getMainlinePlyCount()
-        val roundStr = if (node.ply == 0) "开局" else "第 ${(node.ply + 1) / 2} 回合 (${node.ply}/$totalMainPlies 步)"
-        tvGameHeader.text = "${game.redName} vs ${game.blackName} · $roundStr"
+        // Apply the player's perspective once per game. Stepping must respect manual flips.
+        val account = QqAuthStore.load(this).uin
+        if (orientedRoot !== game.rootNode || orientedAccount != account) {
+            orientedRoot = game.rootNode
+            orientedAccount = account
+            // The QQ login and the Tiantian player can have different identifiers.
+            playerSide = game.playerSideFor(playerPrefs.getLong("player_$account", account))
+            boardView.isFlipped = when (uiSettings.aiPlaySide) {
+                XiangqiRules.SIDE_RED -> true
+                XiangqiRules.SIDE_BLACK -> false
+                else -> playerSide == XiangqiRules.SIDE_BLACK
+            }
+        }
+        val round = if (node.ply == 0) "开局" else "第 ${MoveStripView.roundOf(node)} 回合"
+        val side = if (node.sideToMoveAfter == XiangqiRules.SIDE_RED) "红方" else "黑方"
+        findViewById<TextView>(R.id.turn).text = "$round · 轮到$side"
+        tvGameHeader.text = if (game.redName == "红方" && game.blackName == "黑方") "对局复盘"
+            else "${game.redName} vs ${game.blackName}"
+        val prev = displayedNode
+        val motion = when {
+            prev == null -> null
+            node.parent === prev -> node.move
+            prev.parent === node -> prev.move?.let { ChessMove(it.tc, it.tr, it.fc, it.fr) }
+            else -> null
+        }
+        boardView.updateState(node.boardAfter, node.sideToMoveAfter, node.move, motion)
+        displayedNode = node
+        listOf(R.id.btnFirst, R.id.btnPrev, R.id.btnNext, R.id.btnLast).forEach { id ->
+            val enabled = if (id == R.id.btnFirst || id == R.id.btnPrev) node.parent != null else node.children.isNotEmpty()
+            findViewById<View>(id).apply {
+                isEnabled = enabled
+                alpha = if (enabled) 1f else 0.48f
+            }
+        }
 
-        boardView.updateState(
-            newBoard = node.boardAfter,
-            newSideToMove = node.sideToMoveAfter,
-            newLastMove = node.move
-        )
-        latestPvLines = emptyList()
-
-        // If this node already has cached batch-scan eval, show eval bar & comparison arrows immediately
+        // Show the cached evaluation while waiting for live analysis of this position.
         if (node.hasEvaluation()) {
             val winFrac = BlunderAnalyzer.redWinProb(
                 node.evalCpRed, node.evalMateRed, node.isTerminalLoss, node.sideToMoveAfter
@@ -346,9 +495,8 @@ class MainActivity : AppCompatActivity() {
             val scoreTxt = BlunderAnalyzer.formatScoreRed(
                 node.evalCpRed, node.evalMateRed, node.isTerminalLoss, node.sideToMoveAfter
             )
-            evalBar.setEvaluation(winFrac, scoreTxt)
-        }
-        boardView.setArrows(buildComparisonArrows(node, emptyList()))
+            setEvaluation(winFrac, scoreTxt)
+        } else setEvaluation(null, "")
 
         // Update review status banner & quick "改走最佳招" pill
         val curRev = node.review
@@ -358,7 +506,7 @@ class MainActivity : AppCompatActivity() {
                 tvSubStatus.text = curRev.summaryBanner(game.redName, game.blackName)
                 tvSubStatus.setTextColor(curRev.grade.badgeColor)
                 if (curRev.bestMove != null && curRev.bestMoveChinese.isNotBlank()) {
-                    btnPlayBestInstead.text = "改走 ${curRev.bestMoveChinese}"
+                    btnPlayBestInstead.text = "上手改走 ${curRev.bestMoveChinese}"
                     btnPlayBestInstead.visibility = View.VISIBLE
                 } else {
                     btnPlayBestInstead.visibility = View.GONE
@@ -366,18 +514,27 @@ class MainActivity : AppCompatActivity() {
             }
             nextMainRev != null && (nextMainRev.grade == MoveGrade.BLUNDER || nextMainRev.grade == MoveGrade.MISTAKE) -> {
                 val sideStr = if (nextMainRev.moverSide == XiangqiRules.SIDE_RED) "红方" else "黑方"
-                tvSubStatus.text = "下步实战 $sideStr「${nextMainRev.actualMoveChinese}」为${nextMainRev.reasonTag}(${nextMainRev.grade.symbol}) · 红箭头=实战，绿箭头=应走「${nextMainRev.bestMoveChinese}」"
+                tvSubStatus.text = "下步实战 · $sideStr「${nextMainRev.actualMoveChinese}」${nextMainRev.reasonTag}${nextMainRev.grade.symbol}"
                 tvSubStatus.setTextColor(nextMainRev.grade.badgeColor)
                 if (nextMainRev.bestMove != null && nextMainRev.bestMoveChinese.isNotBlank()) {
-                    btnPlayBestInstead.text = "试走 ${nextMainRev.bestMoveChinese}"
+                    btnPlayBestInstead.text = "扫描建议 ${nextMainRev.bestMoveChinese}"
                     btnPlayBestInstead.visibility = View.VISIBLE
                 } else {
                     btnPlayBestInstead.visibility = View.GONE
                 }
             }
             else -> {
-                tvSubStatus.text = defaultSubStatus
-                tvSubStatus.setTextColor(Color.parseColor("#A8A29E"))
+                val player = when (playerSide) {
+                    XiangqiRules.SIDE_RED -> "我执红"
+                    XiangqiRules.SIDE_BLACK -> "我执黑"
+                    else -> null
+                }
+                val lastMove = node.parent?.let {
+                    val mover = if (it.sideToMoveAfter == XiangqiRules.SIDE_RED) "红方" else "黑方"
+                    "上一步 $mover「${node.moveChinese}」"
+                }
+                tvSubStatus.text = listOfNotNull(player, lastMove).joinToString(" · ")
+                tvSubStatus.setTextColor(getColor(R.color.muted))
                 btnPlayBestInstead.visibility = View.GONE
             }
         }
@@ -387,119 +544,67 @@ class MainActivity : AppCompatActivity() {
         triggerAnalysis()
     }
 
-    private fun buildComparisonArrows(node: MoveNode, pvArrows: List<EngineArrow>): List<EngineArrow> {
-        val settings = engine.getSettings()
-        if (settings.arrowMode == 0) return emptyList()
+    private fun renderAnalysis(snap: EngineSnapshot?, placeholder: String) {
+        val node = game.currentNode
+        val top = snap?.topLineFor(node.id)
+        val move = top?.firstMove
+        latestAnalysis = snap
+        val depth = top?.depth?.takeIf { it > 0 }?.toString() ?: "—"
+        searchDepth.text = getString(R.string.search_depth, depth)
+        bestMove.text = if (move != null) XiangqiRules.moveToChinese(node.boardAfter, move) else placeholder
+        btnPlayTop.isEnabled = move != null && uiSettings.aiPlaySide != node.sideToMoveAfter
+        btnPlayTop.alpha = if (btnPlayTop.isEnabled) 1f else 0.45f
 
-        val result = ArrayList<EngineArrow>(pvArrows)
-        if (!node.isMainline) return result
-
-        val nextMain = node.children.firstOrNull { it.isMainline }
-        val nextRev = nextMain?.review
-        if (nextRev != null && (nextRev.grade == MoveGrade.BLUNDER || nextRev.grade == MoveGrade.MISTAKE)) {
-            // If live PV arrows haven't arrived yet, show cached green best move immediately
-            if (result.isEmpty() && nextRev.bestMove != null) {
-                result.add(EngineArrow(nextRev.bestMove, 1, nextRev.beforeScoreText, isBlunder = false))
+        val arrows = mutableListOf<EngineArrow>()
+        if (uiSettings.arrowMode != 0 && top != null && move != null) {
+            arrows.add(EngineArrow(move, 1, top.scoreText()))
+            if (uiSettings.arrowMode == 2) {
+                for (pv in snap.pvLines) {
+                    if (pv.rank > 1) pv.firstMove?.let { arrows.add(EngineArrow(it, pv.rank, "")) }
+                }
             }
-            val topMove = result.firstOrNull { it.rank == 1 }?.move
-            if (topMove != nextRev.actualMove) {
-                result.add(
-                    EngineArrow(
-                        move = nextRev.actualMove,
-                        rank = -1,
-                        label = "实战${nextRev.grade.symbol}",
-                        isBlunder = true
-                    )
-                )
+            val next = node.children.firstOrNull { it.isMainline }?.review
+            if (next != null && next.actualMove != move &&
+                (next.grade == MoveGrade.BLUNDER || next.grade == MoveGrade.MISTAKE)
+            ) {
+                arrows.add(EngineArrow(next.actualMove, -1, "实战${next.grade.symbol}", isBlunder = true))
             }
         }
-        return result
+        boardView.setArrows(arrows)
+    }
+
+    private fun setEvaluation(fraction: Float?, label: String) {
+        val red = fraction?.let { (it * 100).roundToInt() }
+        findViewById<TextView>(R.id.redOdds).text = if (red == null) "红方" else "红方 $red%"
+        findViewById<TextView>(R.id.blackOdds).text = if (red == null) "黑方" else "黑方 ${100 - red}%"
+        score.text = label
+        evalBar.setFraction(fraction ?: 0.5f)
+        evalBar.alpha = if (fraction == null) 0.35f else 1f
     }
 
     private fun rebuildMoveStrip() {
-        moveStripLayout.removeAllViews()
-        val nodes = game.getActiveLineNodes()
-        val curId = game.currentNode.id
-        var activePillView: View? = null
-
-        for (n in nodes) {
-            val revGrade = n.review?.grade ?: MoveGrade.NONE
-            val label = if (n.ply == 0) {
-                "开局"
-            } else {
-                val rNum = (n.ply + 1) / 2
-                val isRedMove = (n.ply % 2 == 1) xor (game.rootNode.sideToMoveAfter == XiangqiRules.SIDE_BLACK)
-                val prefix = if (isRedMove) "$rNum." else ""
-                val branchMark = if (!n.isMainline) "*" else ""
-                val gradeMark = revGrade.symbol
-                "$prefix${n.moveChinese}$branchMark$gradeMark"
-            }
-
-            val isSelected = n.id == curId
-            val tv = TextView(this).apply {
-                text = label
-                textSize = 12f
-                setPadding(dp(8), dp(3), dp(8), dp(3))
-                gravity = Gravity.CENTER
-                val bg = GradientDrawable().apply {
-                    cornerRadius = dp(6).toFloat()
-                    setColor(
-                        when {
-                            isSelected -> Color.parseColor("#B91C1C")
-                            !n.isMainline -> Color.parseColor("#3F2E1E")
-                            revGrade != MoveGrade.NONE -> revGrade.bgTintColor
-                            else -> Color.parseColor("#262626")
-                        }
-                    )
-                }
-                background = bg
-                setTextColor(
-                    when {
-                        isSelected -> Color.parseColor("#FEF3C7")
-                        !n.isMainline -> Color.parseColor("#FCD34D")
-                        revGrade != MoveGrade.NONE -> revGrade.badgeColor
-                        else -> Color.parseColor("#D6D3D1")
-                    }
-                )
-                val lp = LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.WRAP_CONTENT,
-                    ViewGroup.LayoutParams.WRAP_CONTENT
-                ).apply {
-                    marginEnd = dp(4)
-                }
-                layoutParams = lp
-                setOnClickListener {
-                    disableAiSparIfActive()
-                    game.jumpToNode(n)
-                    syncUiAndAnalyze()
-                }
-            }
-            moveStripLayout.addView(tv)
-            if (isSelected) activePillView = tv
-        }
-
-        activePillView?.let { target ->
-            scrollMoves.post {
-                val scrollX = (target.left - scrollMoves.width / 2 + target.width / 2).coerceAtLeast(0)
-                scrollMoves.smoothScrollTo(scrollX, 0)
-            }
-        }
+        moveStrip.bind(game.getActiveLineNodes(), game.currentNode)
     }
 
     private fun triggerAnalysis() {
         val node = game.currentNode
-        val s = engine.getSettings()
+        val s = uiSettings
         val isAiTurn = s.aiPlaySide != 0 && s.aiPlaySide == node.sideToMoveAfter
 
+        val scanning = scanProgressContainer.visibility == View.VISIBLE || engine.isBatchScanning()
+        pvViews.forEach { it.visibility = View.GONE }
         if (!s.enabled && !isAiTurn) {
-            pvViews[0].text = "引擎分析已暂停（点击右上「分析:停」恢复实时拆棋）"
-            for (i in 1 until pvViews.size) pvViews[i].visibility = View.GONE
+            renderAnalysis(null, "已暂停")
+            tvEngineInfo.text = "当前局面 · 分析已暂停"
+            pvViews[0].visibility = View.VISIBLE
+            pvViews[0].text = "点击「开启分析」继续"
             return
         }
-
-        if (engine.isBatchScanning()) {
-            pvViews[0].text = "全盘扫描漏招中，完成后将自动弹出诊断报告并恢复多路拆棋..."
-            for (i in 1 until pvViews.size) pvViews[i].visibility = View.GONE
+        renderAnalysis(null, if (scanning) "扫描中…" else "分析中…")
+        tvEngineInfo.text = if (scanning) "正在扫描全盘" else "正在分析当前局面"
+        if (scanning) {
+            pvViews[0].visibility = View.VISIBLE
+            pvViews[0].text = "扫描完成后将显示报告并恢复当前局面分析"
         }
 
         engine.requestAnalysis(
@@ -515,49 +620,42 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun onEngineSnapshot(snap: EngineSnapshot) {
-        tvEngineInfo.text = snap.statusText
-
-        // Ignore stale snapshots from an older board node
+        val settings = uiSettings
+        if (!settings.enabled && settings.aiPlaySide == 0) return
+        if (scanProgressContainer.visibility == View.VISIBLE || engine.isBatchScanning()) return
         if (snap.nodesId != -1 && snap.nodesId != game.currentNode.id) return
-
+        tvEngineInfo.text = snap.statusText
+        if (snap.nodesId == -1 || !snap.isReady) {
+            renderAnalysis(null, snap.statusText)
+            pvViews.forEach { it.visibility = View.GONE }
+            return
+        }
         val pvs = snap.pvLines
-        latestPvLines = pvs
-        val settings = engine.getSettings()
-
-        if (pvs.isNotEmpty()) {
-            val top = pvs[0]
+        val top = snap.topLineFor(game.currentNode.id)
+        renderAnalysis(snap, if (snap.isSearching) "分析中…" else snap.statusText)
+        if (top != null) {
             if (top.depth >= game.currentNode.evalDepth) {
                 game.currentNode.evalCpRed = top.cpRed
                 game.currentNode.evalMateRed = top.mateRed
                 game.currentNode.evalDepth = top.depth
             }
-            evalBar.setEvaluation(top.redWinFraction(), top.scoreText())
+            setEvaluation(top.redWinFraction(), top.scoreText())
 
             for (i in pvViews.indices) {
                 val pv = pvs.getOrNull(i)
                 if (pv != null && i < settings.multiPv) {
                     pvViews[i].visibility = View.VISIBLE
-                    pvViews[i].text = "#${pv.rank} [${pv.scoreText()}] ${pv.movesChinese}"
+                    val moves = pv.movesChinese.split(' ')
+                    val first = moves.take(3).joinToString(" ")
+                    val rest = moves.drop(3).joinToString(" ")
+                    pvViews[i].text = "${pv.rank}   ${pv.scoreText()}   $first" +
+                        if (rest.isEmpty()) "" else "\n$rest"
                 } else {
                     pvViews[i].visibility = View.GONE
                 }
             }
-
-            // Update board candidate arrows (preserving red blunder comparison arrow if applicable)
-            val pvArrows = when (settings.arrowMode) {
-                0 -> emptyList()
-                1 -> listOfNotNull(
-                    top.firstMove?.let { EngineArrow(it, 1, top.scoreText()) }
-                )
-                else -> pvs.mapNotNull { pv ->
-                    pv.firstMove?.let { mv ->
-                        EngineArrow(mv, pv.rank, if (pv.rank == 1) pv.scoreText() else "")
-                    }
-                }
-            }
-            boardView.setArrows(buildComparisonArrows(game.currentNode, pvArrows))
-        } else if (!snap.isSearching) {
-            boardView.setArrows(buildComparisonArrows(game.currentNode, emptyList()))
+        } else {
+            pvViews.forEach { it.visibility = View.GONE }
         }
 
         // Handle AI sparring auto-reply when search finishes
@@ -632,7 +730,8 @@ class MainActivity : AppCompatActivity() {
                 QqAuthStore.save(this@MainActivity, updatedSession)
 
                 if (fetched == null) {
-                    tvSubStatus.text = "QQ 授权成功 (UIN ${updatedSession.uin})！在天天象棋点「分享→QQ」即可直达复盘。"
+                    if (orientedAccount != updatedSession.uin) syncUiAndAnalyze()
+                    tvSubStatus.text = "QQ 授权成功！在天天象棋点「分享→QQ」即可直达复盘。"
                     return@launch
                 }
 
@@ -653,8 +752,7 @@ class MainActivity : AppCompatActivity() {
                     PgnExporter.writePgn(this@MainActivity, pgn)
                     disableAiSparIfActive()
                     val rounds = (game.getMainlinePlyCount() + 1) / 2
-                    defaultSubStatus = "导谱成功：共 $rounds 回合 · 点「查漏招」可一键找出双方臭棋"
-                    tvSubStatus.text = defaultSubStatus
+                    Toast.makeText(this@MainActivity, "导谱成功，共 $rounds 回合", Toast.LENGTH_SHORT).show()
                     syncUiAndAnalyze()
                 } else {
                     tvSubStatus.text = "棋谱解析失败：非标准象棋局面"
@@ -699,8 +797,6 @@ class MainActivity : AppCompatActivity() {
         if (game.loadFromFen(text)) {
             resetScanState()
             disableAiSparIfActive()
-            defaultSubStatus = "已导入自定义 FEN 局面 · 可自由推演或开启 AI 陪练"
-            tvSubStatus.text = defaultSubStatus
             syncUiAndAnalyze()
             return true
         }
@@ -711,8 +807,7 @@ class MainActivity : AppCompatActivity() {
             disableAiSparIfActive()
             PgnExporter.writePgn(this, game.exportPgn(useIccs = false))
             val rounds = (game.getMainlinePlyCount() + 1) / 2
-            defaultSubStatus = "已导入 PGN 棋谱（共 $rounds 回合）· 点「查漏招」可诊断双方臭棋"
-            tvSubStatus.text = defaultSubStatus
+            Toast.makeText(this, "已导入棋谱，共 $rounds 回合", Toast.LENGTH_SHORT).show()
             syncUiAndAnalyze()
             return true
         }
@@ -758,8 +853,6 @@ class MainActivity : AppCompatActivity() {
                         resetScanState()
                         disableAiSparIfActive()
                         game.resetToStandardStart()
-                        defaultSubStatus = "已重置为标准开局 · 可自由走子拆棋或点右下角开启 AI 陪练"
-                        tvSubStatus.text = defaultSubStatus
                         syncUiAndAnalyze()
                     }
                     3 -> {
@@ -833,7 +926,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun showEngineSettingsDialog() {
-        val cur = engine.getSettings()
+        val cur = uiSettings
         val container = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(20), dp(14), dp(20), dp(6))
@@ -942,7 +1035,7 @@ class MainActivity : AppCompatActivity() {
 
         AlertDialog.Builder(this)
             .setTitle("Pikafish 2026-09-06 引擎调参")
-            .setView(container)
+            .setView(ScrollView(this).apply { addView(container) })
             .setPositiveButton("应用并重算") { _, _ ->
                 val updated = cur.copy(
                     multiPv = sbMultiPv.progress + 1,
@@ -953,6 +1046,7 @@ class MainActivity : AppCompatActivity() {
                 )
                 engine.updateSettings(updated, clearHash = cbClearHash.isChecked)
                 updateEngineToggleUi(updated)
+                triggerAnalysis()
             }
             .setNegativeButton("取消", null)
             .show()
@@ -961,6 +1055,77 @@ class MainActivity : AppCompatActivity() {
     // -------------------------------------------------------------------------
     // Full-Game Blunder / Mistake Scanner & Interactive Diagnostic Report
     // -------------------------------------------------------------------------
+
+    private fun showOpeningReport(book: OpeningBook) {
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("主线脱谱分析")
+            .setNegativeButton("关闭", null)
+        val message = when (val result = book.analyze(game.rootNode)) {
+            OpeningBook.Result.NonStandard -> "当前棋谱并非标准开局，无法判定首次脱谱。"
+            is OpeningBook.Result.Covered -> when (result.plies) {
+                0 -> "请先导入棋谱或走几步棋。"
+                book.limit -> "前 ${book.limit / 2} 回合均有收录。已到开局库的分析上限。"
+                else -> "主线已有的 ${result.plies} 手均在库中，双方都未脱谱。"
+            }
+            is OpeningBook.Result.NoContinuation ->
+                "前 ${result.plies} 手均有收录。此后库中没有参考走法，无法判定谁先脱谱。"
+            is OpeningBook.Result.Outside -> {
+                val node = result.node
+                val before = requireNotNull(node.parent)
+                val side = before.sideToMoveAfter
+                val color = if (side == XiangqiRules.SIDE_RED) "红方" else "黑方"
+                val who = when (playerSide) {
+                    null -> color
+                    side -> "你（$color）"
+                    else -> "对手（$color）"
+                }
+                fun locate(target: MoveNode) {
+                    if (target !in game.getMainlineNodes()) return
+                    disableAiSparIfActive()
+                    game.jumpToNode(target)
+                    syncUiAndAnalyze()
+                }
+                dialog.setTitle("${who}先脱谱")
+                    .setPositiveButton("定位这手") { _, _ -> locate(node) }
+                    .setNeutralButton("看走前局面") { _, _ -> locate(before) }
+                val examples = result.choices.entries.sortedByDescending { it.value }.take(4)
+                    .joinToString("、") { XiangqiRules.moveToChinese(before.boardAfter, it.key) }
+                val note = if (result.choices.size == 1) "此处只收录了一种走法，参考有限。" else ""
+                "第 ${MoveStripView.roundOf(node)} 回合 · 第 ${node.ply} 手\n" +
+                    "$color 实战「${node.moveChinese}」\n\n" +
+                    "走到这里，库中有 ${result.choices.size} 种续着。\n参考走法　$examples\n\n" +
+                    "${note}脱谱仅表示本库未收录这手棋，棋着好坏可用「查漏招」判断。"
+            }
+        }
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(24), dp(14), dp(24), 0)
+            addView(TextView(context).apply {
+                text = message
+                textSize = 16f
+                setTextColor(getColor(R.color.ink))
+                setLineSpacing(dp(3).toFloat(), 1f)
+            })
+            addView(TextView(context).apply {
+                text = "离线库 · 前 ${book.limit / 2} 回合 · 含左右镜像\nCCPD © 2026 Yu-Han Tseng · CC BY 4.0  ↗"
+                textSize = 12f
+                setTextColor(getColor(R.color.blue))
+                setPadding(0, dp(14), 0, dp(8))
+                setOnClickListener {
+                    val source = assets.open("openings.txt").bufferedReader().use { it.readText() }
+                    val credits = TextView(context).apply {
+                        setPadding(dp(24), dp(12), dp(24), 0)
+                        autoLinkMask = android.text.util.Linkify.WEB_URLS
+                        text = source
+                    }
+                    AlertDialog.Builder(this@MainActivity).setTitle("开局库来源")
+                        .setView(ScrollView(context).apply { addView(credits) })
+                        .setPositiveButton("关闭", null).show()
+                }
+            })
+        }
+        dialog.setView(ScrollView(this).apply { addView(content) }).show()
+    }
 
     private fun onBlunderScanClicked() {
         if (engine.isBatchScanning()) {
@@ -1031,6 +1196,9 @@ class MainActivity : AppCompatActivity() {
         }
 
         scanProgressContainer.visibility = View.VISIBLE
+        renderAnalysis(null, "扫描中…")
+        pvViews.forEach { it.visibility = View.GONE }
+        btnPlayBestInstead.visibility = View.GONE
         progressScan.max = positions.size
         progressScan.progress = 0
         tvScanProgress.text = "正在扫描全盘 0/${positions.size} 局面..."
@@ -1093,7 +1261,7 @@ class MainActivity : AppCompatActivity() {
     private fun showBlunderReportDialog(report: GameReviewReport) {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(Color.parseColor("#18181B"))
+            setBackgroundColor(Color.parseColor("#FFFFFF"))
             setPadding(dp(14), dp(12), dp(14), dp(8))
         }
 
@@ -1101,7 +1269,7 @@ class MainActivity : AppCompatActivity() {
         val tvTitle = TextView(this).apply {
             val scannedPlies = (report.scannedPositions - 1).coerceAtLeast(0)
             text = "整局漏招诊断（已扫 $scannedPlies/${report.totalMainlinePlies} 步）"
-            setTextColor(Color.parseColor("#F5F5F4"))
+            setTextColor(Color.parseColor("#142941"))
             textSize = 15.5f
             setTypeface(typeface, android.graphics.Typeface.BOLD)
         }
@@ -1120,7 +1288,7 @@ class MainActivity : AppCompatActivity() {
 
         val tvChartHint = TextView(this).apply {
             text = "红点=大漏/臭棋(??)  橙点=失误(?) · 点击曲线或下方任意条可直达复盘"
-            setTextColor(Color.parseColor("#A1A1AA"))
+            setTextColor(Color.parseColor("#58697D"))
             textSize = 10.5f
             setPadding(0, dp(3), 0, dp(8))
         }
@@ -1160,7 +1328,7 @@ class MainActivity : AppCompatActivity() {
                 })
                 addView(TextView(this@MainActivity).apply {
                     text = "大漏:$blunders  失误:$mistakes  缓手:$inacc"
-                    setTextColor(Color.parseColor("#E4E4E7"))
+                    setTextColor(Color.parseColor("#314660"))
                     textSize = 11.5f
                     setPadding(0, dp(2), 0, 0)
                 })
@@ -1172,8 +1340,8 @@ class MainActivity : AppCompatActivity() {
             blunders = report.redStats.blunders,
             mistakes = report.redStats.mistakes,
             inacc = report.redStats.inaccuracies,
-            bgHex = "#2E1517",
-            titleColorHex = "#FCA5A5"
+            bgHex = "#FFF4D8",
+            titleColorHex = "#825507"
         )
         val blackCard = makeSideCard(
             title = "黑 ${report.blackStats.playerName}",
@@ -1181,8 +1349,8 @@ class MainActivity : AppCompatActivity() {
             blunders = report.blackStats.blunders,
             mistakes = report.blackStats.mistakes,
             inacc = report.blackStats.inaccuracies,
-            bgHex = "#161E2E",
-            titleColorHex = "#93C5FD"
+            bgHex = "#E6F4FF",
+            titleColorHex = "#235C87"
         )
         statsRow.addView(redCard, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
             marginEnd = dp(4)
@@ -1211,10 +1379,10 @@ class MainActivity : AppCompatActivity() {
             tv.textSize = 11.5f
             tv.gravity = Gravity.CENTER
             tv.setPadding(dp(9), dp(5), dp(9), dp(5))
-            tv.setTextColor(Color.parseColor(if (active) "#FEF3C7" else "#D4D4D8"))
+            tv.setTextColor(Color.parseColor(if (active) "#142941" else "#425973"))
             tv.background = GradientDrawable().apply {
                 cornerRadius = dp(6).toFloat()
-                setColor(Color.parseColor(if (active) "#B91C1C" else "#27272A"))
+                setColor(Color.parseColor(if (active) "#FFDA71" else "#EAF5FE"))
             }
         }
         filterRow.addView(btnFilterAll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginEnd = dp(5) })
@@ -1226,7 +1394,7 @@ class MainActivity : AppCompatActivity() {
 
         val cbInacc = CheckBox(this).apply {
             text = "同时显示缓手 (?!)"
-            setTextColor(Color.parseColor("#D4D4D8"))
+            setTextColor(Color.parseColor("#425973"))
             textSize = 11.5f
             isChecked = reviewIncludeInacc
             layoutParams = LinearLayout.LayoutParams(
@@ -1281,7 +1449,7 @@ class MainActivity : AppCompatActivity() {
             if (items.isEmpty()) {
                 listContainer.addView(TextView(this@MainActivity).apply {
                     text = "该筛选条件下未发现明显漏招，这盘棋下得很稳健！"
-                    setTextColor(Color.parseColor("#A1A1AA"))
+                    setTextColor(Color.parseColor("#58697D"))
                     textSize = 13f
                     gravity = Gravity.CENTER
                     setPadding(dp(12), dp(36), dp(12), dp(36))
@@ -1295,7 +1463,7 @@ class MainActivity : AppCompatActivity() {
                     setPadding(dp(10), dp(8), dp(10), dp(8))
                     background = GradientDrawable().apply {
                         cornerRadius = dp(8).toFloat()
-                        setColor(Color.parseColor("#232329"))
+                        setColor(Color.parseColor("#F8FAFC"))
                         setStroke(dp(1), rev.grade.bgTintColor)
                     }
                     layoutParams = LinearLayout.LayoutParams(
@@ -1323,7 +1491,7 @@ class MainActivity : AppCompatActivity() {
                     val sideWord = if (rev.moverSide == XiangqiRules.SIDE_RED) "红" else "黑"
                     text = "  第${rev.roundNum}回合 · ${sideWord}走 ${rev.actualMoveChinese}"
                     textSize = 13f
-                    setTextColor(Color.parseColor("#F5F5F4"))
+                    setTextColor(Color.parseColor("#142941"))
                     setTypeface(typeface, android.graphics.Typeface.BOLD)
                     layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
                 }
@@ -1341,7 +1509,7 @@ class MainActivity : AppCompatActivity() {
                     val bestPart = if (rev.bestMoveChinese.isNotBlank()) "   应走：${rev.bestMoveChinese}" else ""
                     text = "局势 ${rev.beforeScoreText} → ${rev.afterScoreText}$bestPart"
                     textSize = 12f
-                    setTextColor(Color.parseColor("#34D399"))
+                    setTextColor(Color.parseColor("#136849"))
                     setPadding(0, dp(4), 0, 0)
                 }
                 card.addView(botLine)

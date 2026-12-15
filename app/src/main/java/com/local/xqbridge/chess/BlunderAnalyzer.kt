@@ -10,10 +10,10 @@ enum class MoveGrade(
     val badgeColor: Int,
     val bgTintColor: Int
 ) {
-    NONE("", "", 0xFFD6D3D1.toInt(), 0xFF292524.toInt()),
-    INACCURACY("?!", "缓手", 0xFFFDE047.toInt(), 0xFF422006.toInt()),
-    MISTAKE("?", "失误", 0xFFFB923C.toInt(), 0xFF7C2D12.toInt()),
-    BLUNDER("??", "大漏", 0xFFFCA5A5.toInt(), 0xFF7F1D1D.toInt())
+    NONE("", "", 0xFF364A5F.toInt(), 0xFFEAF5FE.toInt()),
+    INACCURACY("?!", "缓手", 0xFF775600.toInt(), 0xFFFFF4D8.toInt()),
+    MISTAKE("?", "失误", 0xFFA34207.toInt(), 0xFFFFEBD9.toInt()),
+    BLUNDER("??", "大漏", 0xFFAF2925.toInt(), 0xFFFFE4E1.toInt())
 }
 
 data class MoveReview(

@@ -21,3 +21,12 @@ __pycache__/
 
 # Personal captured game dumps / QQ share logs (may contain personal UIN / OpenID)
 samples/
+
+# Package signing material
+*.keystore
+*.jks
+*.p12
+*.pfx
+*.pem
+*.idsig
+keystore.properties
